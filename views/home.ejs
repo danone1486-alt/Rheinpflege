@@ -22,9 +22,43 @@
     <a href="#so-gehts" class="btn btn-ghost btn-lg">So funktioniert’s</a>
   </div>
 
-  <!-- ===== Animierte Produkt-Demo: Interesse → Drag & Drop → Adresse entsperrt ===== -->
-  <div class="demo fade-up fade-up-d3" aria-hidden="true">
-    <div class="demo-tilt" id="demoWindow">
+  <!-- ===== Animierte Produkt-Demos: 1. Interesse auf der Karte · 2. Drag & Drop → Adresse entsperrt ===== -->
+  <div class="demo demo-duo fade-up fade-up-d3" aria-hidden="true">
+
+    <div class="demo-col">
+      <div class="demo-step-label"><span class="num">1</span> Du aktivierst dein Interesse</div>
+      <div class="demo-tilt">
+        <div class="demo-window">
+          <div class="demo-bar">
+            <span></span><span></span><span></span>
+            <div class="demo-bar-title">CleanTeam · Einsätze in deiner Nähe</div>
+          </div>
+          <div class="demo-stage-map">
+            <div class="map">
+              <i class="map-road r1"></i><i class="map-road r2"></i><i class="map-river"></i>
+              <div class="map-pin pin-sub pin-mainz"><svg class="ico"><use href="#i-pin"/></svg><span>Mainz</span></div>
+              <div class="map-pin pin-sub pin-andernach"><svg class="ico"><use href="#i-pin"/></svg><span>Andernach</span></div>
+              <div class="map-pin pin-koblenz">
+                <i class="radar"></i><i class="radar radar2"></i>
+                <svg class="ico"><use href="#i-pin"/></svg><span>Koblenz</span>
+              </div>
+            </div>
+            <div class="map-job">
+              <div class="mj-top"><b>Seniorenresidenz Rheinblick</b><span class="mj-pay">15,50&nbsp;€/Std.</span></div>
+              <div class="mj-btn">
+                <span class="b-default">Interesse aktivieren</span>
+                <span class="b-active"><svg class="ico"><use href="#i-check"/></svg> Interesse aktiviert</span>
+              </div>
+            </div>
+            <div class="demo-cursor cursor-map"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="demo-col">
+      <div class="demo-step-label"><span class="num">2</span> Wir teilen dich persönlich ein</div>
+      <div class="demo-tilt" id="demoWindow">
     <div class="demo-window">
       <div class="demo-bar">
         <span></span><span></span><span></span>
@@ -75,8 +109,10 @@
 
       </div>
     </div>
+      </div>
     </div>
-    <p class="demo-caption fade-up fade-up-d3">Du meldest Interesse — wir teilen dich ein. Erst dann wird die Adresse sichtbar.</p>
+
+    <p class="demo-caption">Öffentlich siehst du nur die Stadt — die genaue Adresse wird erst mit deiner Einteilung entsperrt.</p>
   </div>
 </section>
 

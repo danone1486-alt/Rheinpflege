@@ -1034,3 +1034,193 @@ table.clean tbody tr:hover { background: var(--bg-subtle); }
 .lock-closed { color: var(--text-tertiary); }
 .lock-open { color: var(--success); }
 .job-col-head .addr .ico { width: 0.85em; height: 0.85em; vertical-align: -0.08em; }
+
+/* ============================================================
+   Demo-Duo: Szene 1 (Karte · Interesse) + Szene 2 (Vermittlung)
+   ============================================================ */
+.demo-duo {
+  max-width: 1100px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.6rem 1.4rem;
+  align-items: start;
+  text-align: left;
+}
+.demo-duo .demo-caption { grid-column: 1 / -1; text-align: center; margin-top: 0.2rem; }
+
+.demo-step-label {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 0.82rem; font-weight: 650;
+  color: var(--text-secondary);
+  margin-bottom: 0.7rem;
+}
+.demo-step-label .num {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid; place-items: center;
+  font-size: 0.72rem; font-weight: 750;
+}
+
+@media (max-width: 900px) {
+  .demo-duo { grid-template-columns: 1fr; max-width: 560px; }
+}
+
+/* ===== Szene 1: Karte ===== */
+.demo-stage-map {
+  position: relative;
+  display: flex; flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  min-height: 240px;
+}
+
+.map {
+  position: relative;
+  flex: 1;
+  min-height: 132px;
+  border-radius: 12px;
+  background: linear-gradient(140deg, #eef4fb, #e9f2ec 70%, #edf3f7);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.map-road {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 2px;
+}
+.map-road.r1 { width: 140%; height: 5px; top: 38%; left: -20%; transform: rotate(-9deg); }
+.map-road.r2 { width: 5px; height: 140%; left: 30%; top: -20%; transform: rotate(14deg); }
+.map-river {
+  position: absolute;
+  width: 26px; height: 160%;
+  left: 62%; top: -30%;
+  transform: rotate(21deg);
+  background: rgba(10, 132, 255, 0.16);
+  border-radius: 20px;
+}
+
+.map-pin {
+  position: absolute;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  color: var(--accent);
+  transform: translate(-50%, -100%);
+}
+.map-pin .ico { width: 20px; height: 20px; stroke-width: 2.2; }
+.map-pin span {
+  font-size: 0.62rem; font-weight: 650;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 2px 8px;
+  border-radius: 99px;
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  white-space: nowrap;
+}
+.pin-koblenz { left: 48%; top: 46%; animation: pin-bounce 10s var(--ease-spring) infinite; z-index: 2; }
+.pin-sub { color: var(--text-tertiary); opacity: 0.75; }
+.pin-sub .ico { width: 14px; height: 14px; }
+.pin-sub span { font-weight: 550; color: var(--text-tertiary); box-shadow: none; }
+.pin-mainz { left: 82%; top: 84%; }
+.pin-andernach { left: 16%; top: 30%; }
+
+@keyframes pin-bounce {
+  0%, 13%, 19%, 100% { transform: translate(-50%, -100%) scale(1); }
+  15.5% { transform: translate(-50%, -118%) scale(1.14); }
+  17.5% { transform: translate(-50%, -100%) scale(1.05); }
+}
+
+.radar {
+  position: absolute;
+  top: 2px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 113, 227, 0.55);
+  animation: radar 2.8s ease-out infinite;
+  pointer-events: none;
+}
+.radar2 { animation-delay: -1.4s; }
+@keyframes radar {
+  from { transform: scale(0.5); opacity: 0.9; }
+  to   { transform: scale(3.6); opacity: 0; }
+}
+
+.map-job {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 8px;
+  animation: mj-cycle 10s infinite;
+}
+@keyframes mj-cycle {
+  0%, 27%   { border-color: var(--border); background: #fff; }
+  33%, 88%  { border-color: rgba(26, 137, 23, 0.35); background: #fbfefb; }
+  95%, 100% { border-color: var(--border); background: #fff; }
+}
+.mj-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mj-top b { font-size: 0.82rem; font-weight: 700; letter-spacing: -0.015em; }
+.mj-pay { font-size: 0.72rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+
+.mj-btn {
+  position: relative;
+  align-self: flex-start;
+  font-size: 0.7rem; font-weight: 650;
+  padding: 6px 13px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: #fff;
+  animation: btn-cycle 10s var(--ease) infinite;
+}
+@keyframes btn-cycle {
+  0%, 27%   { background: var(--accent); transform: scale(1); }
+  29%       { transform: scale(0.93); }
+  33%, 88%  { background: #1a8917; transform: scale(1); }
+  95%, 100% { background: var(--accent); transform: scale(1); }
+}
+.mj-btn .b-default { animation: bdef-cycle 10s infinite; }
+.mj-btn .b-active {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  opacity: 0;
+  animation: bact-cycle 10s infinite;
+}
+.mj-btn .b-active .ico { width: 0.8em; height: 0.8em; stroke-width: 3; }
+@keyframes bdef-cycle {
+  0%, 28% { opacity: 1; }
+  32%, 90% { opacity: 0; }
+  96%, 100% { opacity: 1; }
+}
+@keyframes bact-cycle {
+  0%, 28% { opacity: 0; }
+  32%, 90% { opacity: 1; }
+  96%, 100% { opacity: 0; }
+}
+
+/* Cursor der Karten-Szene */
+.cursor-map { animation: cursor-map-cycle 10s var(--ease) infinite; }
+@keyframes cursor-map-cycle {
+  0%, 4%   { left: 86%; top: 78%; opacity: 0; transform: scale(1); }
+  7%       { left: 86%; top: 78%; opacity: 1; transform: scale(0.8); }
+  14%      { left: 49%; top: 30%; opacity: 1; transform: scale(0.8); }
+  18%      { left: 49%; top: 30%; opacity: 1; transform: scale(0.8); }
+  26%      { left: 26%; top: 84%; opacity: 1; transform: scale(0.8); }
+  29%      { left: 26%; top: 84%; opacity: 1; transform: scale(1.3); }
+  31%      { left: 26%; top: 84%; opacity: 1; transform: scale(0.8); }
+  38%, 100%{ left: 26%; top: 84%; opacity: 0; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-koblenz, .radar, .map-job, .mj-btn, .mj-btn .b-default, .mj-btn .b-active, .cursor-map { animation: none; }
+  .cursor-map, .radar { display: none; }
+  .map-job { border-color: rgba(26, 137, 23, 0.35); background: #fbfefb; }
+  .mj-btn { background: #1a8917; }
+  .mj-btn .b-default { opacity: 0; }
+  .mj-btn .b-active { opacity: 1; }
+}
+
+/* Szene 2 startet phasenversetzt nach der Interesse-Aktivierung aus Szene 1 */
+#demoWindow .chip-origin, #demoWindow .chip-ghost, #demoWindow .chip-fly,
+#demoWindow .demo-cursor, #demoWindow .demo-badge, #demoWindow .demo-slot,
+#demoWindow .demo-slot-hint, #demoWindow .chip-landed, #demoWindow .lock-closed,
+#demoWindow .lock-open, #demoWindow .addr-txt { animation-delay: 2.2s; }

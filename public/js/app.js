@@ -112,30 +112,38 @@
 
 // ===== Demo-Fenster: sanfter 3D-Tilt zur Maus =====
 (() => {
-  const win = document.getElementById('demoWindow');
-  if (!win || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const wins = document.querySelectorAll('.demo-tilt');
+  if (!wins.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   if (!window.matchMedia('(pointer: fine)').matches) return;
 
-  let targetX = 0, targetY = 0, curX = 0, curY = 0, raf = null;
+  const items = [...wins].map(elem => ({ elem, tx: 0, ty: 0, cx: 0, cy: 0 }));
+  let raf = null;
 
   const tick = () => {
-    curX += (targetX - curX) * 0.08;
-    curY += (targetY - curY) * 0.08;
-    win.style.transform = `perspective(900px) rotateX(${curY}deg) rotateY(${curX}deg)`;
-    if (Math.abs(targetX - curX) > 0.01 || Math.abs(targetY - curY) > 0.01) {
-      raf = requestAnimationFrame(tick);
-    } else raf = null;
+    let active = false;
+    for (const it of items) {
+      it.cx += (it.tx - it.cx) * 0.08;
+      it.cy += (it.ty - it.cy) * 0.08;
+      it.elem.style.transform = `perspective(900px) rotateX(${it.cy}deg) rotateY(${it.cx}deg)`;
+      if (Math.abs(it.tx - it.cx) > 0.01 || Math.abs(it.ty - it.cy) > 0.01) active = true;
+    }
+    raf = active ? requestAnimationFrame(tick) : null;
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
 
-  const hero = win.closest('.hero') || win;
+  const hero = wins[0].closest('.hero') || document.body;
   hero.addEventListener('pointermove', e => {
-    const r = win.getBoundingClientRect();
-    const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
-    const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
-    targetX = Math.max(-1, Math.min(1, dx)) * 5;
-    targetY = Math.max(-1, Math.min(1, dy)) * -5;
+    for (const it of items) {
+      const r = it.elem.getBoundingClientRect();
+      const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
+      const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
+      it.tx = Math.max(-1, Math.min(1, dx)) * 5;
+      it.ty = Math.max(-1, Math.min(1, dy)) * -5;
+    }
     kick();
   });
-  hero.addEventListener('pointerleave', () => { targetX = 0; targetY = 0; kick(); });
+  hero.addEventListener('pointerleave', () => {
+    for (const it of items) { it.tx = 0; it.ty = 0; }
+    kick();
+  });
 })();
