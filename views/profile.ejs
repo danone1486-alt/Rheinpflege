@@ -1,0 +1,83 @@
+<%- include('partials/header') %>
+
+<div class="container">
+  <div class="page-head">
+    <h1>Hallo, <%= user.name.split(' ')[0] %>.</h1>
+    <p>Deine Einsätze und dein Profil im Überblick.</p>
+  </div>
+
+  <section style="margin-bottom:3rem">
+    <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Deine Einteilungen</h2>
+    <% if (assigned.length === 0) { %>
+      <div class="empty-state card">
+        <div class="glyph"><svg class="ico"><use href="#i-folder"/></svg></div>
+        <p>Noch keine Einteilung. Aktiviere dein Interesse unter <a href="/jobs">Einsätze</a> — wir melden uns!</p>
+      </div>
+    <% } else { %>
+      <div class="job-grid" style="padding-bottom:0">
+        <% for (const job of assigned) { %>
+          <div class="card job-card reveal visible">
+            <div class="top">
+              <h3><%= job.title %></h3>
+              <div class="pay"><%= job.hourly_pay.toFixed(2).replace('.', ',') %> €<small>/Std.</small></div>
+            </div>
+            <div class="job-meta">
+              <span class="tag tag-city"><svg class="ico"><use href="#i-pin"/></svg> <%= job.city %></span>
+              <% if (job.schedule) { %><span class="tag"><svg class="ico"><use href="#i-cal"/></svg> <%= job.schedule %></span><% } %>
+              <span class="badge-status badge-assigned"><svg class="ico"><use href="#i-check"/></svg> Eingeteilt</span>
+            </div>
+            <div class="address-reveal">
+              <strong><svg class="ico"><use href="#i-unlock"/></svg>Einsatzadresse</strong>
+              <%= job.address || job.city %>
+            </div>
+            <p class="desc"><%= job.description %></p>
+          </div>
+        <% } %>
+      </div>
+    <% } %>
+  </section>
+
+  <section style="margin-bottom:3rem">
+    <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Aktiviertes Interesse</h2>
+    <% if (interested.length === 0) { %>
+      <p style="color:var(--text-tertiary); font-size:0.95rem">Du hast aktuell kein Interesse aktiviert.</p>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="clean">
+          <thead><tr><th>Einsatz</th><th>Stadt</th><th>Vergütung</th><th>Status</th></tr></thead>
+          <tbody>
+            <% for (const job of interested) { %>
+              <tr>
+                <td><strong><%= job.title %></strong></td>
+                <td><%= job.city %></td>
+                <td><%= job.hourly_pay.toFixed(2).replace('.', ',') %> €/Std.</td>
+                <td><span class="badge-status badge-interested">Wartet auf Einteilung</span></td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <section style="padding-bottom:3rem">
+    <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Dein Profil</h2>
+    <div class="card" style="display:flex; gap:1.4rem; align-items:center; flex-wrap:wrap">
+      <% if (user.photo_path) { %>
+        <img src="/files/photo/<%= user.id %>" alt="Profilfoto" class="avatar" style="width:72px; height:72px">
+      <% } else { %>
+        <span class="avatar" style="width:72px; height:72px; font-size:1.4rem"><%= user.name.charAt(0).toUpperCase() %></span>
+      <% } %>
+      <div style="flex:1; min-width:220px">
+        <div style="font-weight:700; font-size:1.1rem"><%= user.name %></div>
+        <div style="color:var(--text-secondary); font-size:0.92rem"><%= user.email %><%= user.phone ? ' · ' + user.phone : '' %><%= user.city ? ' · ' + user.city : '' %></div>
+        <div style="margin-top:0.5rem"><span class="badge-status badge-approved">Profil freigeschaltet</span></div>
+      </div>
+      <% if (user.cv_path) { %>
+        <a href="/files/cv/<%= user.id %>" class="btn btn-ghost btn-sm" target="_blank" rel="noopener">Lebenslauf ansehen</a>
+      <% } %>
+    </div>
+  </section>
+</div>
+
+<%- include('partials/footer') %>

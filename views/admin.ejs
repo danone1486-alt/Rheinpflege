@@ -1,0 +1,190 @@
+<%- include('partials/header') %>
+
+<div class="container-wide">
+  <div class="page-head">
+    <h1>Dashboard.</h1>
+    <p>Bewerbungen prüfen, Einsätze anlegen, Überblick behalten.</p>
+  </div>
+
+  <div class="stat-tiles">
+    <div class="stat-tile"><div class="v"><%= stats.activeJobs %></div><div class="l">Aktive Einsätze</div></div>
+    <div class="stat-tile"><div class="v" style="color:<%= stats.pendingCount > 0 ? 'var(--warning)' : 'inherit' %>"><%= stats.pendingCount %></div><div class="l">Offene Bewerbungen</div></div>
+    <div class="stat-tile"><div class="v"><%= stats.approvedStudents %></div><div class="l">Freigeschaltete Studierende</div></div>
+    <div class="stat-tile"><div class="v"><%= stats.assignments %></div><div class="l">Aktive Einteilungen</div></div>
+  </div>
+
+  <div class="admin-tabs">
+    <button class="admin-tab active" data-tab="pending">Bewerbungen <% if (stats.pendingCount) { %>(<%= stats.pendingCount %>)<% } %></button>
+    <button class="admin-tab" data-tab="jobs">Einsätze</button>
+    <button class="admin-tab" data-tab="newjob">+ Neuer Einsatz</button>
+    <button class="admin-tab" data-tab="students">Studierende</button>
+  </div>
+
+  <!-- ===== Bewerbungen ===== -->
+  <div class="tab-panel active" id="tab-pending">
+    <% if (pending.length === 0) { %>
+      <div class="empty-state"><div class="glyph"><svg class="ico"><use href="#i-check"/></svg></div><p>Keine offenen Bewerbungen.</p></div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="clean">
+          <thead><tr><th></th><th>Name</th><th>Kontakt</th><th>Stadt</th><th>Unterlagen</th><th>Eingegangen</th><th></th></tr></thead>
+          <tbody>
+            <% for (const p of pending) { %>
+              <tr>
+                <td>
+                  <% if (p.photo_path) { %><img src="/files/photo/<%= p.id %>" alt="" class="avatar">
+                  <% } else { %><span class="avatar"><%= p.name.charAt(0).toUpperCase() %></span><% } %>
+                </td>
+                <td><strong><%= p.name %></strong></td>
+                <td style="font-size:0.85rem"><%= p.email %><br><span style="color:var(--text-tertiary)"><%= p.phone || '—' %></span></td>
+                <td><%= p.city || '—' %></td>
+                <td>
+                  <% if (p.cv_path) { %><a href="/files/cv/<%= p.id %>" target="_blank" rel="noopener">Lebenslauf</a><% } else { %><span style="color:var(--text-tertiary)">kein CV</span><% } %>
+                </td>
+                <td style="font-size:0.85rem; color:var(--text-tertiary)"><%= p.created_at.slice(0, 10) %></td>
+                <td>
+                  <div class="row-actions">
+                    <form action="/admin/students/<%= p.id %>/approve" method="post"><button class="btn btn-success btn-sm">Freischalten</button></form>
+                    <form action="/admin/students/<%= p.id %>/reject" method="post"><button class="btn btn-danger btn-sm">Ablehnen</button></form>
+                  </div>
+                </td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+
+  <!-- ===== Einsätze ===== -->
+  <div class="tab-panel" id="tab-jobs">
+    <div class="table-wrap">
+      <table class="clean">
+        <thead><tr><th>Einsatz</th><th>Stadt</th><th>Adresse (intern)</th><th>€/Std.</th><th>Interesse</th><th>Eingeteilt</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <% for (const j of jobs) { %>
+            <tr>
+              <td><strong><%= j.title %></strong><br><span style="font-size:0.8rem; color:var(--text-tertiary)"><%= j.category %></span></td>
+              <td><span class="tag tag-city"><%= j.city %></span></td>
+              <td style="font-size:0.85rem; color:var(--text-secondary)"><%= j.address || '—' %></td>
+              <td><%= j.hourly_pay.toFixed(2).replace('.', ',') %></td>
+              <td><%= j.interested_count %></td>
+              <td><%= j.assigned_count %> / <%= j.max_students %></td>
+              <td>
+                <% if (j.active) { %><span class="badge-status badge-approved">Aktiv</span>
+                <% } else { %><span class="badge-status badge-rejected">Pausiert</span><% } %>
+              </td>
+              <td>
+                <div class="row-actions">
+                  <form action="/admin/jobs/<%= j.id %>/toggle" method="post"><button class="btn btn-quiet btn-sm"><%= j.active ? 'Pausieren' : 'Aktivieren' %></button></form>
+                  <form action="/admin/jobs/<%= j.id %>/delete" method="post" data-confirm="Einsatz wirklich löschen? Alle zugehörigen Interessen/Einteilungen werden entfernt."><button class="btn btn-danger btn-sm">Löschen</button></form>
+                </div>
+              </td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== Neuer Einsatz ===== -->
+  <div class="tab-panel" id="tab-newjob">
+    <div class="card" style="max-width:680px">
+      <h3 style="margin-bottom:1.2rem">Neuen Einsatz anlegen</h3>
+      <form action="/admin/jobs" method="post">
+        <div class="field">
+          <label for="geo">Standort suchen (genaue Adresse — bleibt intern)</label>
+          <div class="geo-wrap">
+            <input type="text" id="geo" placeholder="z. B. Löhrstraße 12, Koblenz" autocomplete="off">
+            <div class="geo-results" id="geoResults" hidden></div>
+          </div>
+          <div class="hint">Suche über OpenStreetMap. Die Auswahl füllt Stadt &amp; Adresse automatisch. Studierende sehen <strong>nur die Stadt</strong>.</div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="city">Stadt (öffentlich sichtbar)</label>
+            <input type="text" id="city" name="city" required placeholder="Koblenz">
+          </div>
+          <div class="field">
+            <label for="address">Adresse (nur intern &amp; für Eingeteilte)</label>
+            <input type="text" id="address" name="address" placeholder="Straße Hausnr., PLZ Ort">
+          </div>
+        </div>
+        <input type="hidden" name="lat" id="lat"><input type="hidden" name="lng" id="lng">
+        <div class="field">
+          <label for="title">Titel</label>
+          <input type="text" id="title" name="title" required placeholder="z. B. Unterhaltsreinigung Seniorenresidenz">
+        </div>
+        <div class="field">
+          <label for="description">Beschreibung</label>
+          <textarea id="description" name="description" placeholder="Was ist zu tun? Umfang, Besonderheiten …"></textarea>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="category">Kategorie</label>
+            <select id="category" name="category">
+              <option>Unterhaltsreinigung</option>
+              <option>Grundreinigung</option>
+              <option>Fensterreinigung</option>
+              <option>Küchenhygiene</option>
+              <option>Außenanlagen</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="schedule">Rhythmus</label>
+            <input type="text" id="schedule" name="schedule" placeholder="z. B. 3× pro Woche, vormittags">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="hourly_pay">Vergütung (€/Std.)</label>
+            <input type="number" id="hourly_pay" name="hourly_pay" step="0.5" min="12.82" max="60" value="15">
+          </div>
+          <div class="field">
+            <label for="max_students">Teamgröße (max.)</label>
+            <input type="number" id="max_students" name="max_students" min="1" max="20" value="3">
+          </div>
+        </div>
+        <div class="field">
+          <label for="requirements">Voraussetzungen</label>
+          <input type="text" id="requirements" name="requirements" placeholder="z. B. Zuverlässigkeit, keine Vorkenntnisse nötig">
+        </div>
+        <button type="submit" class="btn btn-primary">Einsatz erstellen</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== Studierende ===== -->
+  <div class="tab-panel" id="tab-students">
+    <% if (students.length === 0) { %>
+      <div class="empty-state"><div class="glyph"><svg class="ico"><use href="#i-users"/></svg></div><p>Noch keine bearbeiteten Profile.</p></div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="clean">
+          <thead><tr><th></th><th>Name</th><th>Kontakt</th><th>Stadt</th><th>Unterlagen</th><th>Status</th></tr></thead>
+          <tbody>
+            <% for (const s of students) { %>
+              <tr>
+                <td>
+                  <% if (s.photo_path) { %><img src="/files/photo/<%= s.id %>" alt="" class="avatar">
+                  <% } else { %><span class="avatar"><%= s.name.charAt(0).toUpperCase() %></span><% } %>
+                </td>
+                <td><strong><%= s.name %></strong></td>
+                <td style="font-size:0.85rem"><%= s.email %><br><span style="color:var(--text-tertiary)"><%= s.phone || '—' %></span></td>
+                <td><%= s.city || '—' %></td>
+                <td><% if (s.cv_path) { %><a href="/files/cv/<%= s.id %>" target="_blank" rel="noopener">Lebenslauf</a><% } else { %>—<% } %></td>
+                <td>
+                  <% if (s.status === 'approved') { %><span class="badge-status badge-approved">Freigeschaltet</span>
+                  <% } else { %><span class="badge-status badge-rejected">Abgelehnt</span><% } %>
+                </td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+</div>
+
+<script src="/js/admin.js" defer></script>
+<%- include('partials/footer') %>

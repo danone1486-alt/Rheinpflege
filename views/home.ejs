@@ -1,0 +1,160 @@
+<%- include('partials/header') %>
+
+<section class="hero hero-home">
+  <div class="aura aura-1"></div>
+  <div class="aura aura-2"></div>
+  <div class="aura aura-3"></div>
+
+  <span class="hero-eyebrow pop-in">Reinigung für Pflege- &amp; Senioreneinrichtungen</span>
+
+  <h1>
+    <span class="mask-line"><span class="line">Geprüfte Studierende.</span></span>
+    <span class="mask-line"><span class="line line-d2 grad">Persönlich vermittelt.</span></span>
+  </h1>
+
+  <p class="lead fade-up">
+    CleanTeam bringt handverlesene Studierende in Pflege- und Seniorenheime —
+    diskret, fair bezahlt und von uns persönlich eingeteilt.
+  </p>
+
+  <div class="hero-actions fade-up fade-up-d2">
+    <a href="/register" class="btn btn-primary btn-lg">Jetzt bewerben</a>
+    <a href="#so-gehts" class="btn btn-ghost btn-lg">So funktioniert’s</a>
+  </div>
+
+  <!-- ===== Animierte Produkt-Demo: Interesse → Drag & Drop → Adresse entsperrt ===== -->
+  <div class="demo fade-up fade-up-d3" aria-hidden="true">
+    <div class="demo-tilt" id="demoWindow">
+    <div class="demo-window">
+      <div class="demo-bar">
+        <span></span><span></span><span></span>
+        <div class="demo-bar-title">CleanTeam · Vermittlung</div>
+      </div>
+      <div class="demo-stage">
+
+        <div class="demo-pool">
+          <div class="demo-label">Interessenten</div>
+          <div class="demo-origin">
+            <div class="demo-chip chip-origin">
+              <span class="demo-av">L</span>
+              <span class="demo-txt"><b>Lena M.</b><i>Koblenz</i></span>
+            </div>
+            <div class="demo-chip chip-ghost"></div>
+          </div>
+          <div class="demo-chip chip-static">
+            <span class="demo-av av-2">T</span>
+            <span class="demo-txt"><b>Tim K.</b><i>Mainz</i></span>
+          </div>
+        </div>
+
+        <div class="demo-job">
+          <div class="demo-job-title">Seniorenresidenz Rheinblick</div>
+          <div class="demo-tags">
+            <span class="t-city"><svg class="ico"><use href="#i-pin"/></svg> Koblenz</span>
+            <span>15,50&nbsp;€/Std.</span>
+            <span class="demo-badge"><svg class="ico"><use href="#i-check"/></svg> Eingeteilt</span>
+          </div>
+          <div class="demo-slot">
+            <span class="demo-slot-hint">Hierher ziehen</span>
+            <div class="demo-chip chip-landed">
+              <span class="demo-av">L</span>
+              <span class="demo-txt"><b>Lena M.</b><i>Koblenz</i></span>
+            </div>
+          </div>
+          <div class="demo-addr">
+            <span class="lock lock-closed"><svg class="ico"><use href="#i-lock"/></svg></span><span class="lock lock-open"><svg class="ico"><use href="#i-unlock"/></svg></span>
+            <span class="addr-txt">Löhrstraße 12, 56068 Koblenz</span>
+          </div>
+        </div>
+
+        <div class="demo-chip chip-fly">
+          <span class="demo-av">L</span>
+          <span class="demo-txt"><b>Lena M.</b><i>Koblenz</i></span>
+        </div>
+        <div class="demo-cursor"></div>
+
+      </div>
+    </div>
+    </div>
+    <p class="demo-caption fade-up fade-up-d3">Du meldest Interesse — wir teilen dich ein. Erst dann wird die Adresse sichtbar.</p>
+  </div>
+</section>
+
+<!-- ===== Städte-Marquee ===== -->
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    <% const cities = ['Koblenz','Mainz','Andernach','Cochem','Bingen','Wiesbaden','Mayen','Neuwied','Bonn','Lahnstein'];
+       for (let i = 0; i < 2; i++) { for (const c of cities) { %><span class="marquee-item"><svg class="ico"><use href="#i-pin"/></svg> <%= c %></span><% } } %>
+  </div>
+</div>
+
+<section class="section">
+  <div class="container">
+    <div class="stats-band">
+      <div class="stat reveal"><div class="num" data-count="<%= jobCount %>"><%= jobCount %></div><div class="label">Aktive Einsätze</div></div>
+      <div class="stat reveal reveal-d1"><div class="num" data-count="<%= studentCount %>"><%= studentCount %></div><div class="label">Geprüfte Studierende</div></div>
+      <div class="stat reveal reveal-d2"><div class="num" data-count="<%= cityCount %>"><%= cityCount %></div><div class="label">Standorte</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <h2 class="section-title reveal">Qualität beginnt bei den Menschen.</h2>
+    <p class="section-sub reveal">Kein anonymer Marktplatz — jedes Profil wird persönlich geprüft, jeder Einsatz persönlich zugeteilt.</p>
+    <div class="grid-3">
+      <div class="card card-hover reveal">
+        <div class="icon icon-float"><svg class="ico"><use href="#i-shield"/></svg></div>
+        <h3>Nur geprüfte Studierende</h3>
+        <p>Jede Bewerbung wird mit Foto und Lebenslauf persönlich geprüft. Erst nach Freigabe geht es los — Verlässlichkeit ist bei uns keine Floskel.</p>
+      </div>
+      <div class="card card-hover reveal reveal-d1">
+        <div class="icon icon-float"><svg class="ico"><use href="#i-pin"/></svg></div>
+        <h3>Diskrete Standorte</h3>
+        <p>Aus Respekt vor den Bewohnerinnen und Bewohnern zeigen wir öffentlich nur die Stadt. Die genaue Adresse erhältst du erst mit deiner Einteilung.</p>
+      </div>
+      <div class="card card-hover reveal reveal-d2">
+        <div class="icon icon-float"><svg class="ico"><use href="#i-users"/></svg></div>
+        <h3>Persönliche Einteilung</h3>
+        <p>Du zeigst Interesse, wir teilen dich passend ein — nach Standort, Verfügbarkeit und Profil. Echte Vermittlung statt Algorithmus.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="so-gehts">
+  <div class="container">
+    <h2 class="section-title reveal">In vier Schritten zum Einsatz.</h2>
+    <p class="section-sub reveal">Vom Profil bis zum ersten Arbeitstag — klar und ohne Umwege.</p>
+    <div class="steps" id="steps">
+      <div class="step reveal">
+        <h4>Bewerben</h4>
+        <p>Profil anlegen, Foto und Lebenslauf hochladen. Dauert keine fünf Minuten.</p>
+      </div>
+      <div class="step reveal reveal-d1">
+        <h4>Freigabe erhalten</h4>
+        <p>Wir prüfen deine Unterlagen innerhalb von 24 Stunden und schalten dein Profil frei.</p>
+      </div>
+      <div class="step reveal reveal-d2">
+        <h4>Interesse aktivieren</h4>
+        <p>Du siehst alle Einsätze mit Stadt, Vergütung und Umfang — und aktivierst mit einem Klick dein Interesse, z.&nbsp;B. für Koblenz.</p>
+      </div>
+      <div class="step reveal reveal-d3">
+        <h4>Eingeteilt werden</h4>
+        <p>Passt alles, teilen wir dich persönlich ein. Erst dann erhältst du die genaue Adresse und alle Details.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="cta-panel reveal">
+      <h2>Bereit für Arbeit, die ankommt?</h2>
+      <p>Faire Vergütung, planbare Einsätze und ein Team, das dich persönlich kennt. Bewirb dich jetzt — wir melden uns innerhalb von 24 Stunden.</p>
+      <a href="/register" class="btn btn-primary btn-lg">Bewerbung starten</a>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,69 @@
+<%- include('partials/header') %>
+
+<div class="container">
+  <div class="page-head">
+    <h1>Aktuelle Einsätze.</h1>
+    <p>Aktiviere dein Interesse — wir teilen dich persönlich ein und melden uns bei dir.</p>
+  </div>
+
+  <div class="notice reveal visible">
+    <svg class="ico"><use href="#i-pin"/></svg>
+    <span>Aus Diskretionsgründen zeigen wir hier nur die <strong>Stadt</strong> des Einsatzortes.
+    Die genaue Adresse erhältst du, sobald wir dich eingeteilt haben — sichtbar in <a href="/profile">deinem Bereich</a>.</span>
+  </div>
+
+  <div class="filter-bar">
+    <a href="/jobs" class="chip <%= !cityFilter ? 'active' : '' %>">Alle Städte</a>
+    <% for (const c of cities) { %>
+      <a href="/jobs?city=<%= encodeURIComponent(c) %>" class="chip <%= cityFilter === c ? 'active' : '' %>"><%= c %></a>
+    <% } %>
+  </div>
+
+  <% if (jobs.length === 0) { %>
+    <div class="empty-state">
+      <div class="glyph"><svg class="ico"><use href="#i-sparkle"/></svg></div>
+      <p>Aktuell keine offenen Einsätze<%= cityFilter ? ` in ${cityFilter}` : '' %>. Schau bald wieder vorbei!</p>
+    </div>
+  <% } else { %>
+    <div class="job-grid">
+      <% for (const job of jobs) {
+           const mine = myMap[job.id];
+           const free = job.max_students - job.assigned_count; %>
+        <div class="card card-hover job-card reveal">
+          <div class="top">
+            <h3><%= job.title %></h3>
+            <div class="pay"><%= job.hourly_pay.toFixed(2).replace('.', ',') %> €<small>/Std.</small></div>
+          </div>
+          <div class="job-meta">
+            <span class="tag tag-city"><svg class="ico"><use href="#i-pin"/></svg> <%= job.city %></span>
+            <span class="tag"><%= job.category %></span>
+            <% if (job.schedule) { %><span class="tag"><svg class="ico"><use href="#i-cal"/></svg> <%= job.schedule %></span><% } %>
+            <% if (free > 0) { %><span class="tag tag-open"><%= free %> <%= free === 1 ? 'Platz' : 'Plätze' %> frei</span><% } %>
+          </div>
+          <p class="desc"><%= job.description %></p>
+          <% if (job.requirements) { %>
+            <p class="desc" style="font-size:0.84rem"><strong style="color:var(--text)">Voraussetzungen:</strong> <%= job.requirements %></p>
+          <% } %>
+          <% if (mine === 'assigned') { %>
+            <span class="badge-status badge-assigned"><svg class="ico"><use href="#i-check"/></svg> Du bist eingeteilt — Details in deinem Bereich</span>
+          <% } else if (mine === 'interested') { %>
+            <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap">
+              <span class="badge-status badge-interested">Interesse aktiviert</span>
+              <form action="/jobs/<%= job.id %>/withdraw" method="post">
+                <button type="submit" class="btn btn-quiet btn-sm">Zurückziehen</button>
+              </form>
+            </div>
+          <% } else if (free <= 0) { %>
+            <span class="badge-status badge-rejected">Team komplett</span>
+          <% } else { %>
+            <form action="/jobs/<%= job.id %>/interest" method="post">
+              <button type="submit" class="btn btn-primary btn-sm">Interesse aktivieren</button>
+            </form>
+          <% } %>
+        </div>
+      <% } %>
+    </div>
+  <% } %>
+</div>
+
+<%- include('partials/footer') %>

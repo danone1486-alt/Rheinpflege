@@ -1,0 +1,69 @@
+// CleanTeam Admin – Tabs & Standortsuche
+
+// ===== Tabs =====
+(() => {
+  const tabs = document.querySelectorAll('.admin-tab');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+})();
+
+// ===== Standortsuche (Geocoding über eigenen Server-Proxy) =====
+(() => {
+  const input = document.getElementById('geo');
+  const results = document.getElementById('geoResults');
+  if (!input || !results) return;
+
+  let timer = null;
+  let ctrl = null;
+
+  const hide = () => { results.hidden = true; results.innerHTML = ''; };
+
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 3) return hide();
+    timer = setTimeout(async () => {
+      if (ctrl) ctrl.abort();
+      ctrl = new AbortController();
+      try {
+        const r = await fetch('/api/admin/geocode?q=' + encodeURIComponent(q), { signal: ctrl.signal });
+        const data = await r.json();
+        if (!data.length) return hide();
+        results.innerHTML = '';
+        for (const item of data) {
+          const div = document.createElement('div');
+          div.className = 'geo-item';
+          const main = document.createElement('div');
+          main.className = 'main';
+          main.textContent = [item.road, item.city].filter(Boolean).join(', ') || item.label.split(',')[0];
+          const sub = document.createElement('div');
+          sub.className = 'sub';
+          sub.textContent = item.label;
+          div.append(main, sub);
+          div.addEventListener('click', () => {
+            document.getElementById('city').value = item.city || '';
+            document.getElementById('address').value =
+              [item.road, [item.postcode, item.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+            document.getElementById('lat').value = item.lat ?? '';
+            document.getElementById('lng').value = item.lng ?? '';
+            input.value = item.label;
+            hide();
+          });
+          results.appendChild(div);
+        }
+        results.hidden = false;
+      } catch (e) { /* Abbruch oder Netzwerkfehler – still bleiben */ }
+    }, 350);
+  });
+
+  document.addEventListener('click', e => {
+    if (!results.contains(e.target) && e.target !== input) hide();
+  });
+  input.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+})();

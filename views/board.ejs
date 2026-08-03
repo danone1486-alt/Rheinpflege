@@ -1,0 +1,21 @@
+<%- include('partials/header') %>
+
+<div class="container-wide">
+  <div class="page-head">
+    <h1>Vermittlung.</h1>
+    <p>Ziehe Studierende aus dem Interessenten-Pool per Drag &amp; Drop auf einen Einsatz, um sie einzuteilen. Zum Entfernen einer Einteilung auf das × klicken.</p>
+  </div>
+
+  <div class="board-layout">
+    <aside class="pool">
+      <h3>Interessenten-Pool <span class="count" id="poolCount">0</span></h3>
+      <div id="poolBody"></div>
+    </aside>
+    <div class="board-cols" id="boardCols">
+      <div class="empty-state" style="grid-column:1/-1"><div class="glyph"><svg class="ico"><use href="#i-clock"/></svg></div><p>Board wird geladen …</p></div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/board.js" defer></script>
+<%- include('partials/footer') %>

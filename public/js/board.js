@@ -1,0 +1,208 @@
+// CleanTeam – Vermittlungsboard (Drag & Drop)
+
+(() => {
+  const poolBody = document.getElementById('poolBody');
+  const poolCount = document.getElementById('poolCount');
+  const boardCols = document.getElementById('boardCols');
+  let state = { jobs: [], applications: [] };
+
+  // ===== Hilfen =====
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
+  // SVG-Icon aus dem Sprite im Header
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const XLINK = 'http://www.w3.org/1999/xlink';
+  const ico = name => {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'ico');
+    const use = document.createElementNS(SVG_NS, 'use');
+    use.setAttribute('href', '#i-' + name);
+    use.setAttributeNS(XLINK, 'xlink:href', '#i-' + name);
+    svg.appendChild(use);
+    return svg;
+  };
+  const withIcon = (node, name, text) => {
+    node.append(ico(name), document.createTextNode(' ' + text));
+    return node;
+  };
+
+  let toastTimer = null;
+  function toast(msg, isErr) {
+    document.querySelectorAll('.toast').forEach(t => t.remove());
+    clearTimeout(toastTimer);
+    const t = el('div', 'toast' + (isErr ? ' err' : ''), msg);
+    document.body.appendChild(t);
+    toastTimer = setTimeout(() => t.remove(), 2600);
+  }
+
+  async function api(url, body) {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Aktion fehlgeschlagen.');
+    return data;
+  }
+
+  // ===== Chips =====
+  function studentChip(app, { draggable, assigned }) {
+    const chip = el('div', 'student-chip chip-enter' + (assigned ? ' assigned' : ''));
+    chip.dataset.studentId = app.studentId;
+    chip.dataset.jobId = app.jobId;
+
+    const av = el('span', 'avatar', app.name.charAt(0).toUpperCase());
+    const info = el('div', 'info');
+    info.append(el('div', 'n', app.name), el('div', 'c', app.studentCity || '—'));
+    chip.append(av, info);
+
+    if (assigned) {
+      const btn = el('button', 'unassign', '×');
+      btn.title = 'Einteilung aufheben';
+      btn.addEventListener('click', async () => {
+        try {
+          await api('/api/admin/unassign', { jobId: app.jobId, studentId: app.studentId });
+          const a = state.applications.find(x => x.jobId === app.jobId && x.studentId === app.studentId);
+          if (a) a.status = 'interested';
+          render();
+          toast(`${app.name} wurde aus dem Einsatz entfernt.`);
+        } catch (e) { toast(e.message, true); }
+      });
+      chip.appendChild(btn);
+    }
+
+    if (draggable) {
+      chip.draggable = true;
+      chip.addEventListener('dragstart', e => {
+        chip.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', JSON.stringify({ studentId: app.studentId, jobId: app.jobId }));
+      });
+      chip.addEventListener('dragend', () => chip.classList.remove('dragging'));
+    }
+    return chip;
+  }
+
+  // ===== Rendering =====
+  function render() {
+    // Pool: Interessenten gruppiert nach Einsatz
+    poolBody.innerHTML = '';
+    const interested = state.applications.filter(a => a.status === 'interested');
+    poolCount.textContent = interested.length;
+
+    if (!interested.length) {
+      poolBody.appendChild(el('div', 'empty-hint', 'Keine offenen Interessensmeldungen.'));
+    } else {
+      const byJob = new Map();
+      for (const a of interested) {
+        if (!byJob.has(a.jobId)) byJob.set(a.jobId, []);
+        byJob.get(a.jobId).push(a);
+      }
+      for (const [jobId, apps] of byJob) {
+        const job = state.jobs.find(j => j.id === jobId);
+        if (!job) continue;
+        poolBody.appendChild(el('div', 'group-label', `${job.title} · ${job.city}`));
+        const list = el('div');
+        list.style.display = 'flex';
+        list.style.flexDirection = 'column';
+        list.style.gap = '0.45rem';
+        for (const a of apps) list.appendChild(studentChip(a, { draggable: true, assigned: false }));
+        poolBody.appendChild(list);
+      }
+    }
+
+    // Spalten: ein Einsatz = eine Drop-Zone
+    boardCols.innerHTML = '';
+    if (!state.jobs.length) {
+      const empty = el('div', 'empty-state');
+      empty.style.gridColumn = '1/-1';
+      const glyph = el('div', 'glyph');
+      glyph.appendChild(ico('folder'));
+      empty.append(glyph, el('p', null, 'Keine aktiven Einsätze. Lege zuerst im Dashboard einen Einsatz an.'));
+      boardCols.appendChild(empty);
+      return;
+    }
+
+    for (const job of state.jobs) {
+      const assigned = state.applications.filter(a => a.jobId === job.id && a.status === 'assigned');
+      const isFull = assigned.length >= job.max_students;
+
+      const col = el('div', 'job-col');
+      col.dataset.jobId = job.id;
+
+      const head = el('div', 'job-col-head');
+      head.appendChild(el('h4', null, job.title));
+      const meta = el('div', 'meta');
+      meta.appendChild(withIcon(el('span', 'tag tag-city'), 'pin', job.city));
+      meta.appendChild(el('span', 'tag', job.hourly_pay.toFixed(2).replace('.', ',') + ' €/Std.'));
+      const slots = el('span', 'slots' + (isFull ? ' full' : ''), `${assigned.length}/${job.max_students} besetzt`);
+      meta.appendChild(slots);
+      head.appendChild(meta);
+      if (job.address) head.appendChild(withIcon(el('div', 'addr'), 'lock', job.address));
+      col.appendChild(head);
+
+      const body = el('div', 'job-col-body');
+      if (!assigned.length) {
+        body.appendChild(el('div', 'empty-hint', 'Interessenten hierher ziehen'));
+      } else {
+        for (const a of assigned) body.appendChild(studentChip(a, { draggable: false, assigned: true }));
+      }
+      col.appendChild(body);
+
+      // Drop-Logik
+      col.addEventListener('dragover', e => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = isFull ? 'none' : 'move';
+        col.classList.add(isFull ? 'drop-full' : 'drop-ok');
+      });
+      col.addEventListener('dragleave', e => {
+        if (!col.contains(e.relatedTarget)) col.classList.remove('drop-ok', 'drop-full');
+      });
+      col.addEventListener('drop', async e => {
+        e.preventDefault();
+        col.classList.remove('drop-ok', 'drop-full');
+        let payload;
+        try { payload = JSON.parse(e.dataTransfer.getData('text/plain')); } catch { return; }
+        if (payload.jobId !== job.id) {
+          return toast('Interessenten können nur dem Einsatz zugeteilt werden, für den sie sich gemeldet haben.', true);
+        }
+        if (isFull) return toast(`Team ist voll (max. ${job.max_students}).`, true);
+        try {
+          await api('/api/admin/assign', { jobId: job.id, studentId: payload.studentId });
+          const a = state.applications.find(x => x.jobId === job.id && x.studentId === payload.studentId);
+          if (a) a.status = 'assigned';
+          render();
+          toast(`${a ? a.name : 'Person'} wurde eingeteilt. Adresse ist jetzt für sie sichtbar.`);
+        } catch (err) { toast(err.message, true); }
+      });
+
+      boardCols.appendChild(col);
+    }
+  }
+
+  // ===== Laden =====
+  async function load() {
+    try {
+      const r = await fetch('/api/admin/board');
+      if (!r.ok) throw new Error();
+      state = await r.json();
+      render();
+    } catch {
+      boardCols.innerHTML = '';
+      const err = el('div', 'empty-state');
+      err.style.gridColumn = '1/-1';
+      const glyph = el('div', 'glyph');
+      glyph.appendChild(ico('alert'));
+      err.append(glyph, el('p', null, 'Board konnte nicht geladen werden. Seite neu laden.'));
+      boardCols.appendChild(err);
+    }
+  }
+
+  load();
+})();
