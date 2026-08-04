@@ -1,17 +1,116 @@
 <%- include('partials/header') %>
 
 <div class="container">
-  <div class="page-head">
-    <h1>Hallo, <%= user.name.split(' ')[0] %>.</h1>
-    <p>Deine Einsätze und dein Profil im Überblick.</p>
+  <div class="page-head" style="display:flex; justify-content:space-between; align-items:flex-end; gap:1rem; flex-wrap:wrap">
+    <div>
+      <h1>Hallo, <%= user.name.split(' ')[0] %>.</h1>
+      <p>Dein Profil, deine Jobs und dein Verdienst im Überblick.</p>
+    </div>
+    <% if (user.status === 'approved') { %>
+      <form action="/profile/pause" method="post">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <% if (user.paused) { %>
+          <button class="btn btn-success">Ich bin zurück — wieder verfügbar</button>
+        <% } else { %>
+          <button class="btn btn-quiet" data-confirm="Pause aktivieren? Du wirst dann nicht mehr für neue Jobs eingeteilt, bis du zurück bist. Bestehende Einteilungen laufen weiter — sag uns Bescheid, falls du auch dort pausieren musst.">Pause / Urlaub eintragen</button>
+        <% } %>
+      </form>
+    <% } %>
   </div>
 
+  <%# ===== 1. Status — das Erste, was man sieht ===== %>
+  <% if (user.status === 'pending') { %>
+    <div class="notice" style="margin-bottom:2rem; background:var(--warning-soft)">
+      <svg class="ico" style="color:var(--warning)"><use href="#i-clock"/></svg>
+      <span><strong>Dein Profil wird gerade geprüft.</strong> Wir melden uns innerhalb von
+      24 Stunden. Sobald du freigeschaltet bist, siehst du hier alle Jobangebote.
+      Nutze die Zeit und trag unten schon deine Verfügbarkeit ein!</span>
+    </div>
+  <% } else if (user.paused) { %>
+    <div class="notice" style="margin-bottom:2rem; background:var(--warning-soft)">
+      <svg class="ico" style="color:var(--warning)"><use href="#i-clock"/></svg>
+      <span><strong>Du bist pausiert.</strong> Wir teilen dich aktuell nicht für neue Jobs ein.
+      Sobald du zurück bist, klick oben auf „Ich bin zurück".</span>
+    </div>
+  <% } else if (!user.weekly_hours || !user.work_days.length) { %>
+    <div class="notice" style="margin-bottom:2rem">
+      <svg class="ico"><use href="#i-cal"/></svg>
+      <span><strong>Fast fertig!</strong> Trag unten deine Arbeitstage und dein Zeitkontingent ein —
+      erst dann können wir dich passend einteilen.</span>
+    </div>
+  <% } %>
+
+  <%# ===== 2. Kacheln: was ein Angestellter sehen will ===== %>
+  <div class="stat-tiles" style="margin-bottom:2.5rem">
+    <div class="stat-tile">
+      <div class="v">
+        <% if (user.status === 'approved') { %><span style="color:var(--success)">✓</span>
+        <% } else { %><span style="color:var(--warning)">…</span><% } %>
+      </div>
+      <div class="l"><%= user.status === 'approved' ? 'Freigeschaltet' : 'In Prüfung' %></div>
+    </div>
+    <div class="stat-tile">
+      <div class="v"><%= user.weekly_hours ? String(Number(user.weekly_hours)).replace('.', ',') : '—' %></div>
+      <div class="l">Std./Woche verfügbar</div>
+    </div>
+    <div class="stat-tile">
+      <div class="v"><%= String(earnings.monthHours).replace('.', ',') %></div>
+      <div class="l">Std. diesen Monat</div>
+    </div>
+    <div class="stat-tile">
+      <div class="v"><%= earnings.monthAmount ? earnings.monthAmount.toFixed(2).replace('.', ',') + ' €' : '0 €' %></div>
+      <div class="l">Verdienst diesen Monat (ca.)</div>
+    </div>
+    <div class="stat-tile">
+      <div class="v" style="font-size:1.3rem; padding-top:0.35rem"><%= earnings.nextPayout ? fmtDate(earnings.nextPayout) : '—' %></div>
+      <div class="l">Nächste Auszahlung (vsl.)</div>
+    </div>
+  </div>
+
+  <%# ===== 3. Verfügbarkeit: Arbeitstage + Zeitkontingent (0,5-h-Takt) ===== %>
   <section style="margin-bottom:3rem">
-    <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Deine Einteilungen</h2>
+    <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Deine Verfügbarkeit</h2>
+    <form class="card" action="/profile/availability" method="post" style="max-width:680px">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="field">
+        <label>An welchen Tagen kannst du arbeiten?</label>
+        <div class="calc-needs">
+          <% for (const d of ['Mo','Di','Mi','Do','Fr','Sa','So']) { %>
+            <label class="chip chip-check"><input type="checkbox" name="work_days" value="<%= d %>" <%= user.work_days.includes(d) ? 'checked' : '' %>> <%= d %></label>
+          <% } %>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="avWeekly">Zeitkontingent pro Woche</label>
+          <select id="avWeekly" name="weekly_hours" required data-errmsg="Bitte dein Zeitkontingent wählen.">
+            <option value="" disabled <%= user.weekly_hours ? '' : 'selected' %>>Bitte wählen …</option>
+            <% for (let h = 0.5; h <= 15; h += 0.5) { %>
+              <option value="<%= h %>" <%= Number(user.weekly_hours) === h ? 'selected' : '' %>><%= String(h).replace('.', ',') %> Std.</option>
+            <% } %>
+            <% for (const h of [20, 25, 30, 40]) { %>
+              <option value="<%= h %>" <%= Number(user.weekly_hours) === h ? 'selected' : '' %>><%= h %> Std.</option>
+            <% } %>
+          </select>
+          <div class="hint">So viele Stunden stellst du pro Woche bereit — in halben Stunden.</div>
+        </div>
+        <div class="field">
+          <label for="avNote">Hinweis (optional)</label>
+          <input type="text" id="avNote" name="availability" maxlength="300" value="<%= user.availability %>" placeholder="z. B. vormittags, ab 14 Uhr, flexibel">
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Verfügbarkeit speichern</button>
+    </form>
+  </section>
+
+  <% if (user.status === 'approved') { %>
+  <%# ===== 4. Zugewiesene Jobs ===== %>
+  <section style="margin-bottom:3rem">
+    <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Deine Einsätze</h2>
     <% if (assigned.length === 0) { %>
       <div class="empty-state card">
         <div class="glyph"><svg class="ico"><use href="#i-folder"/></svg></div>
-        <p>Noch keine Einteilung. Aktiviere dein Interesse unter <a href="/jobs">Einsätze</a> — wir melden uns!</p>
+        <p>Noch keine Einteilung. Aktiviere dein Interesse unter <a href="/jobs">Jobangebote</a> — wir melden uns!</p>
       </div>
     <% } else { %>
       <div class="job-grid" style="padding-bottom:0">
@@ -23,6 +122,7 @@
             </div>
             <div class="job-meta">
               <span class="tag tag-city"><svg class="ico"><use href="#i-pin"/></svg> <%= job.city %></span>
+              <% if (job.hours_per_week) { %><span class="tag"><svg class="ico"><use href="#i-clock"/></svg> <%= String(job.hours_per_week).replace('.', ',') %> Std. · <%= job.visit_interval %></span><% } %>
               <% if (job.schedule) { %><span class="tag"><svg class="ico"><use href="#i-cal"/></svg> <%= job.schedule %></span><% } %>
               <span class="badge-status badge-assigned"><svg class="ico"><use href="#i-check"/></svg> Eingeteilt</span>
             </div>
@@ -37,14 +137,89 @@
     <% } %>
   </section>
 
+  <%# ===== 5. Stunden bestätigen + Nachweise mit Auszahlungs-Prognose ===== %>
+  <section style="margin-bottom:3rem">
+    <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Deine Stunden</h2>
+    <div class="grid-2" style="align-items:start">
+      <% if (assigned.length) { %>
+      <form class="card" action="/profile/time" method="post">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:1.1rem">
+          Warst du im Einsatz? Bestätige hier deine Stunden — sie fließen direkt in die Abrechnung
+          und deinen Verdienst.
+        </p>
+        <div class="field">
+          <label for="teJob">Einsatz</label>
+          <select id="teJob" name="job_id" required>
+            <% for (const job of assigned) { %><option value="<%= job.id %>"><%= job.title %> (<%= job.city %>)</option><% } %>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="teDate">Datum</label>
+            <input type="date" id="teDate" name="work_date" required>
+          </div>
+          <div class="field">
+            <label for="teHours">Stunden (0,5er-Schritte)</label>
+            <input type="number" id="teHours" name="hours" required step="0.5" min="0.5" max="12" placeholder="z. B. 2">
+          </div>
+        </div>
+        <div class="field">
+          <label for="teNote">Notiz (optional)</label>
+          <input type="text" id="teNote" name="note" maxlength="300" placeholder="z. B. Einkauf + Küche geputzt">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Stunden bestätigen</button>
+      </form>
+      <% } else { %>
+      <div class="card empty-state">
+        <div class="glyph"><svg class="ico"><use href="#i-clock"/></svg></div>
+        <p>Sobald du eingeteilt bist, bestätigst du hier deine Stunden nach jedem Einsatz.</p>
+      </div>
+      <% } %>
+      <div class="card">
+        <h3 style="margin-bottom:0.9rem">Deine Nachweise</h3>
+        <% if (!timeEntries.length) { %>
+          <p style="color:var(--text-tertiary); font-size:0.92rem">Noch keine Einträge.</p>
+        <% } else { %>
+          <div class="table-wrap" style="border:none">
+            <table class="clean">
+              <thead><tr><th>Datum</th><th>Einsatz</th><th>Std.</th><th>Verdienst</th><th>Status</th></tr></thead>
+              <tbody>
+                <% for (const t of timeEntries) { %>
+                  <tr>
+                    <td style="font-size:0.85rem"><%= fmtDate(t.work_date) %></td>
+                    <td style="font-size:0.85rem"><%= t.jobs.title %></td>
+                    <td><%= String(Number(t.hours)).replace('.', ',') %></td>
+                    <td style="white-space:nowrap"><%= t.amount.toFixed(2).replace('.', ',') %> €</td>
+                    <td>
+                      <% if (t.status === 'billed') { %>
+                        <span class="badge-status badge-approved">Abgerechnet</span>
+                        <div style="font-size:0.75rem; color:var(--text-tertiary); margin-top:0.2rem">Auszahlung vsl. <%= fmtDate(t.payoutDate) %></div>
+                      <% } else { %>
+                        <span class="badge-status badge-pending">Bestätigt</span>
+                        <div style="font-size:0.75rem; color:var(--text-tertiary); margin-top:0.2rem">Auszahlung vsl. <%= fmtDate(t.payoutDate) %></div>
+                      <% } %>
+                    </td>
+                  </tr>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+          <p class="hint" style="margin-top:0.7rem">Auszahlungen erfolgen gesammelt zum <strong>15. des Folgemonats</strong>.</p>
+        <% } %>
+      </div>
+    </div>
+  </section>
+
+  <%# ===== 6. Aktiviertes Interesse ===== %>
   <section style="margin-bottom:3rem">
     <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Aktiviertes Interesse</h2>
     <% if (interested.length === 0) { %>
-      <p style="color:var(--text-tertiary); font-size:0.95rem">Du hast aktuell kein Interesse aktiviert.</p>
+      <p style="color:var(--text-tertiary); font-size:0.95rem">Du hast aktuell kein Interesse aktiviert. Schau in die <a href="/jobs">Jobangebote</a>!</p>
     <% } else { %>
       <div class="table-wrap">
         <table class="clean">
-          <thead><tr><th>Einsatz</th><th>Stadt</th><th>Vergütung</th><th>Status</th></tr></thead>
+          <thead><tr><th>Jobangebot</th><th>Stadt</th><th>Vergütung</th><th>Status</th></tr></thead>
           <tbody>
             <% for (const job of interested) { %>
               <tr>
@@ -59,7 +234,9 @@
       </div>
     <% } %>
   </section>
+  <% } %>
 
+  <%# ===== 7. Profil-Daten ===== %>
   <section style="padding-bottom:3rem">
     <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Dein Profil</h2>
     <div class="card" style="display:flex; gap:1.4rem; align-items:center; flex-wrap:wrap">
@@ -71,7 +248,15 @@
       <div style="flex:1; min-width:220px">
         <div style="font-weight:700; font-size:1.1rem"><%= user.name %></div>
         <div style="color:var(--text-secondary); font-size:0.92rem"><%= user.email %><%= user.phone ? ' · ' + user.phone : '' %><%= user.city ? ' · ' + user.city : '' %></div>
-        <div style="margin-top:0.5rem"><span class="badge-status badge-approved">Profil freigeschaltet</span></div>
+        <div style="color:var(--text-secondary); font-size:0.92rem; margin-top:0.2rem">
+          <% if (user.work_days.length) { %><%= user.work_days.join(', ') %><% } %>
+          <% if (user.weekly_hours) { %> · <strong><%= String(Number(user.weekly_hours)).replace('.', ',') %> Std./Woche</strong><% } %>
+        </div>
+        <div style="margin-top:0.5rem">
+          <% if (user.status === 'approved') { %><span class="badge-status badge-approved">Freigeschaltet</span>
+          <% } else { %><span class="badge-status badge-pending">In Prüfung</span><% } %>
+          <% if (user.paused) { %><span class="badge-status badge-pending">Pausiert</span><% } %>
+        </div>
       </div>
       <% if (user.cv_path) { %>
         <a href="/files/cv/<%= user.id %>" class="btn btn-ghost btn-sm" target="_blank" rel="noopener">Lebenslauf ansehen</a>

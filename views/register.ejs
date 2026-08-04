@@ -5,6 +5,7 @@
     <h1>Werde Teil des Teams.</h1>
     <p class="sub">Wir prüfen jede Bewerbung persönlich — sorgfältig ausgefüllte Profile werden schneller freigeschaltet.</p>
     <form action="/register" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
       <div class="field">
         <label for="name">Vollständiger Name</label>
         <input type="text" id="name" name="name" required minlength="2" autocomplete="name" placeholder="Vorname Nachname">
@@ -16,7 +17,9 @@
         </div>
         <div class="field">
           <label for="phone">Telefon</label>
-          <input type="tel" id="phone" name="phone" autocomplete="tel" placeholder="+49 …">
+          <input type="tel" id="phone" name="phone" autocomplete="tel" inputmode="tel"
+                 pattern="[0-9+][0-9 \(\)\/\.\-]{5,}" data-errmsg="Bitte eine gültige Telefonnummer eingeben."
+                 placeholder="+49 …">
         </div>
       </div>
       <div class="field">
@@ -26,28 +29,68 @@
       </div>
       <div class="field-row">
         <div class="field">
+          <label for="weekly_hours">Wie viele Stunden pro Woche hast du Zeit?</label>
+          <select id="weekly_hours" name="weekly_hours" required data-errmsg="Bitte gib dein Zeitkontingent an.">
+            <option value="" disabled selected>Bitte wählen …</option>
+            <% for (let h = 0.5; h <= 15; h += 0.5) { %>
+              <option value="<%= h %>"><%= String(h).replace('.', ',') %> Std.</option>
+            <% } %>
+            <option value="20">20 Std.</option>
+            <option value="25">25 Std.</option>
+            <option value="30">30 Std.</option>
+            <option value="40">40 Std.</option>
+          </select>
+          <div class="hint">In halben Stunden — du kannst es später jederzeit im Profil anpassen.</div>
+        </div>
+        <div class="field">
+          <label for="availability">Wann hast du Zeit?</label>
+          <input type="text" id="availability" name="availability" maxlength="300" placeholder="z. B. Mo + Mi vormittags, Fr flexibel">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
           <label for="password">Passwort</label>
-          <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password">
+          <div class="pw-wrap">
+            <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password">
+            <button type="button" class="pw-toggle" aria-label="Passwort anzeigen">
+              <svg class="ico icon-show"><use href="#i-eye"/></svg>
+              <svg class="ico icon-hide"><use href="#i-eye-off"/></svg>
+            </button>
+          </div>
           <div class="hint">Mindestens 8 Zeichen.</div>
         </div>
         <div class="field">
           <label for="confirmPassword">Passwort bestätigen</label>
-          <input type="password" id="confirmPassword" name="confirmPassword" required minlength="8" autocomplete="new-password">
+          <div class="pw-wrap">
+            <input type="password" id="confirmPassword" name="confirmPassword" required minlength="8" autocomplete="new-password">
+            <button type="button" class="pw-toggle" aria-label="Passwort anzeigen">
+              <svg class="ico icon-show"><use href="#i-eye"/></svg>
+              <svg class="ico icon-hide"><use href="#i-eye-off"/></svg>
+            </button>
+          </div>
         </div>
       </div>
       <div class="field">
         <label>Profilfoto (JPG/PNG, max. 5 MB)</label>
         <div class="file-drop" data-label="Foto auswählen oder hierher ziehen">
-          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required data-errmsg="Bitte ein Profilfoto auswählen.">
           <span>Foto auswählen oder hierher ziehen</span>
         </div>
       </div>
       <div class="field">
         <label>Lebenslauf (PDF, max. 5 MB)</label>
         <div class="file-drop" data-label="PDF auswählen oder hierher ziehen">
-          <input type="file" name="cv" accept="application/pdf">
+          <input type="file" name="cv" accept="application/pdf" required data-errmsg="Bitte deinen Lebenslauf (PDF) auswählen.">
           <span>PDF auswählen oder hierher ziehen</span>
         </div>
+      </div>
+      <div class="field">
+        <label class="consent">
+          <input type="checkbox" name="privacy" required data-errmsg="Bitte bestätige die Datenschutzhinweise.">
+          <span>Ich habe die <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen
+          und bin einverstanden, dass meine Angaben, mein Foto und mein Lebenslauf zur Prüfung meiner
+          Bewerbung verarbeitet werden.</span>
+        </label>
       </div>
       <button type="submit" class="btn btn-primary btn-block" style="margin-top:0.8rem">Bewerbung absenden</button>
       <p class="hint" style="text-align:center; margin-top:0.9rem; font-size:0.78rem; color:var(--text-tertiary)">

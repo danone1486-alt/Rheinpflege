@@ -40,15 +40,34 @@
     toastTimer = setTimeout(() => t.remove(), 2600);
   }
 
+  const CSRF = document.querySelector('meta[name="csrf"]')?.content || '';
+
   async function api(url, body) {
     const r = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-csrf-token': CSRF },
       body: JSON.stringify(body),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || 'Aktion fehlgeschlagen.');
     return data;
+  }
+
+  // Einteilen ohne Drag & Drop (Touch/Tastatur) — gleiche Logik wie der Drop
+  async function assign(app) {
+    const job = state.jobs.find(j => j.id === app.jobId);
+    if (!job) return;
+    const assignedCount = state.applications.filter(a => a.jobId === job.id && a.status === 'assigned').length;
+    if (assignedCount >= job.max_students) {
+      return toast(`Team ist voll (max. ${job.max_students}).`, true);
+    }
+    try {
+      await api('/api/admin/assign', { jobId: job.id, studentId: app.studentId });
+      const a = state.applications.find(x => x.jobId === job.id && x.studentId === app.studentId);
+      if (a) a.status = 'assigned';
+      render();
+      toast(`${app.name} wurde eingeteilt. Adresse ist jetzt für sie sichtbar.`);
+    } catch (e) { toast(e.message, true); }
   }
 
   // ===== Chips =====
@@ -59,7 +78,13 @@
 
     const av = el('span', 'avatar', app.name.charAt(0).toUpperCase());
     const info = el('div', 'info');
-    info.append(el('div', 'n', app.name), el('div', 'c', app.studentCity || '—'));
+    const detail = [app.studentCity || '—'];
+    if (app.weeklyHours) detail.push(String(app.weeklyHours).replace('.', ',') + ' Std./Wo.');
+    info.append(el('div', 'n', app.name), el('div', 'c', detail.join(' · ')));
+    const hints = [];
+    if (app.workDays?.length) hints.push(app.workDays.join(', '));
+    if (app.availability) hints.push(app.availability);
+    if (hints.length) info.title = 'Verfügbar: ' + hints.join(' · ');
     chip.append(av, info);
 
     if (assigned) {
@@ -85,6 +110,12 @@
         e.dataTransfer.setData('text/plain', JSON.stringify({ studentId: app.studentId, jobId: app.jobId }));
       });
       chip.addEventListener('dragend', () => chip.classList.remove('dragging'));
+
+      // Alternative zum Ziehen: Button für Touch & Tastatur
+      const btn = el('button', 'btn btn-success btn-sm chip-assign', 'Einteilen');
+      btn.title = 'Diesem Einsatz zuteilen';
+      btn.addEventListener('click', () => assign(app));
+      chip.appendChild(btn);
     }
     return chip;
   }
@@ -141,6 +172,10 @@
       const meta = el('div', 'meta');
       meta.appendChild(withIcon(el('span', 'tag tag-city'), 'pin', job.city));
       meta.appendChild(el('span', 'tag', job.hourly_pay.toFixed(2).replace('.', ',') + ' €/Std.'));
+      if (job.hours_per_week) {
+        meta.appendChild(withIcon(el('span', 'tag'), 'clock',
+          String(job.hours_per_week).replace('.', ',') + ' Std. · ' + job.visit_interval));
+      }
       const slots = el('span', 'slots' + (isFull ? ' full' : ''), `${assigned.length}/${job.max_students} besetzt`);
       meta.appendChild(slots);
       head.appendChild(meta);

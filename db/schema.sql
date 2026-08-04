@@ -1,14 +1,14 @@
 -- ============================================================
 -- CleanTeam / Rheinpflege — Aktueller DB-Gesamtstand (Supabase)
 -- Projekt: https://uxrfieqeppvxugsivkyq.supabase.co
--- Stand: 2026-08-04 (nach Migration 004)
+-- Stand: 2026-08-04 (nach Migration 006)
 -- ============================================================
 -- Dieses File spiegelt immer den aktuellen Stand der Datenbank wider.
 -- Details zur Pflege: siehe db/README.md
 
 create extension if not exists citext;
 
--- users — Profile für Studierende & Admin (Vermittler)
+-- users — Profile für Angestellte (intern role 'student') & Admin (Vermittler)
 -- Passwörter verwaltet Supabase Auth (auth.users); Verknüpfung über auth_id
 create table public.users (
   id                  bigint generated always as identity primary key,
@@ -16,10 +16,14 @@ create table public.users (
   email               citext not null unique,
   phone               text,
   role                text not null default 'student' check (role in ('student','admin')),
-  status              text not null default 'pending' check (status in ('pending','approved','rejected')),
+  status              text not null default 'pending' check (status in ('pending','approved','rejected','blocked')),
   city                text,
   photo_path          text,
   cv_path             text,
+  weekly_hours        numeric(4,1) check (weekly_hours > 0 and weekly_hours <= 40),  -- Zeitkontingent Std./Woche (0,5er-Takt)
+  availability        text not null default '',   -- Verfügbarkeit (z. B. "vormittags")
+  work_days           text[] not null default '{}',  -- Arbeitstage, z. B. {Mo,Mi,Fr}
+  paused              boolean not null default false,  -- Selbst-Pause (Urlaub/Auszeit)
   auth_id             uuid unique references auth.users(id) on delete cascade,
   reset_token_hash    text,        -- sha256 des Passwort-Reset-Tokens (Versand via Brevo)
   reset_token_expires timestamptz,
@@ -89,8 +93,27 @@ create table public.jobs (
   requirements  text not null default '',
   active        boolean not null default true,
   customer_id   bigint references public.customers(id) on delete set null,
+  visit_interval text not null default 'wöchentlich'
+    check (visit_interval in ('wöchentlich','2x pro Woche','3x pro Woche','alle 2 Wochen','monatlich')),
+  hours_per_week numeric(4,1) check (hours_per_week > 0 and hours_per_week <= 40),
   created_at    timestamptz not null default now()
 );
+
+-- time_entries — geleistete Einsätze (Nachweis + Abrechnung)
+create table public.time_entries (
+  id          bigint generated always as identity primary key,
+  job_id      bigint not null references public.jobs(id) on delete cascade,
+  student_id  bigint not null references public.users(id) on delete cascade,
+  work_date   date not null,
+  hours       numeric(4,2) not null check (hours > 0 and hours <= 12),
+  note        text not null default '',
+  status      text not null default 'open' check (status in ('open','billed')),
+  created_at  timestamptz not null default now()
+);
+
+create index idx_time_entries_job     on public.time_entries(job_id);
+create index idx_time_entries_student on public.time_entries(student_id);
+create index idx_time_entries_status  on public.time_entries(status);
 
 -- applications — Interessensmeldungen & Zuweisungen
 create table public.applications (
@@ -122,6 +145,7 @@ alter table public.applications enable row level security;
 alter table public.cities       enable row level security;
 alter table public.leads        enable row level security;
 alter table public.customers    enable row level security;
+alter table public.time_entries enable row level security;
 
 -- Express-Sessions (connect-pg-simple, Zugriff direkt über SUPABASE_DB_URL,
 -- nicht über PostgREST — RLS hält die Tabelle für API-Keys dicht)

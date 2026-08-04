@@ -18,8 +18,26 @@
       history.replaceState(null, '', '#' + tab.dataset.tab);
     });
   });
-  // Nach Redirects (z. B. /admin#leads) den passenden Tab öffnen
-  if (location.hash) activate(location.hash.slice(1));
+  // Nach Redirects (z. B. /admin#leads) und bei Hash-Wechsel (Zurück-Taste,
+  // Lesezeichen) den passenden Tab öffnen
+  const activateFromHash = () => { if (location.hash) activate(location.hash.slice(1)); };
+  activateFromHash();
+  window.addEventListener('hashchange', activateFromHash);
+})();
+
+// ===== „+ Einsatz" beim Kunden: Formular vorbefüllen und Tab öffnen =====
+(() => {
+  document.querySelectorAll('[data-newjob-customer]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      location.hash = 'newjob'; // aktiviert den Tab über den hashchange-Listener
+      const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
+      set('jobCustomer', btn.dataset.newjobCustomer);
+      set('city', btn.dataset.city);
+      set('address', btn.dataset.address);
+      set('title', btn.dataset.title);
+      document.getElementById('jobCustomer')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  });
 })();
 
 // ===== Standortsuche (Geocoding über eigenen Server-Proxy) =====

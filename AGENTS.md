@@ -21,11 +21,12 @@ Vermittlungsplattform: Studierende reinigen für Pflege- und Senioreneinrichtung
   - `lib/supabase.js` — serverseitiger Supabase-Client (Secret Key)
   - `lib/mailer.js` — Brevo-Mailversand (fire-and-forget; ohne API-Key nur Logging)
   - `scripts/migrate.js` — Migrations-Runner (`npm run migrate`, braucht `SUPABASE_DB_URL`)
+  - `lib/storage.js` — Datei-Uploads nach Supabase Storage (inkl. Bild-Kompression)
   - `views/` — EJS-Templates
   - `public/` — statische Assets
   - `db/` — DB-Protokoll (Migrationen + Schema, siehe unten)
-  - `uploads/` — hochgeladene Dateien (lokal; auf Vercel /tmp = NICHT persistent,
-    Umzug auf Supabase Storage ist offen; nicht committen)
+  - `uploads/` — NUR noch Alt-Dateien aus der Zeit vor Supabase Storage
+    (Lese-Fallback in `serveUserFile`; nicht committen, keine neuen Dateien dorthin)
 
 ## Datenbank-Richtlinie (verbindlich)
 
@@ -52,7 +53,8 @@ Vermittlungsplattform: Studierende reinigen für Pflege- und Senioreneinrichtung
   oder das Skript aus `db/migrations/` im Supabase SQL-Editor ausführen —
   danach den Status-Kommentar im Skript auf „ausgeführt" setzen.
 - **Sessions** liegen in Supabase (`session`-Tabelle, connect-pg-simple über `SUPABASE_DB_URL`).
-- **Uploads** (Fotos/CVs) liegen lokal in `uploads/`; Umzug auf Supabase Storage ist offen.
+- **Uploads** (Fotos/CVs) liegen in Supabase Storage (Bucket `uploads`, privat;
+  wird beim Bootstrap automatisch angelegt). Alt-Dateien liegen noch lokal in `uploads/`.
 
 ## Umgebung & Secrets
 
@@ -76,7 +78,20 @@ Vermittlungsplattform: Studierende reinigen für Pflege- und Senioreneinrichtung
   - Keine Secrets im Code — alles über `.env`
   - Keine Duplizierung: bestehende Funktionen/Muster wiederverwenden (DRY)
   - Lesbarkeit vor Cleverness; sprechende Namen; kleine, fokussierte Funktionen
+- **Datei-Uploads (verbindlich):** Alle Uploads gehen ausschließlich über
+  `lib/storage.js` nach Supabase Storage (Bucket `uploads`, privat — Auslieferung
+  nur über Auth-Routen). **Bilder werden vor dem Upload immer auf Qualität 80
+  komprimiert** (sharp → WebP, max. 1200 px Kantenlänge). Diese Regel gilt auch
+  für alle künftigen Upload-Features (z. B. Signaturen, Leistungsnachweise,
+  Rechnungs-Anhänge): niemals unkomprimierte Bilder in den Storage; neue
+  Upload-Arten bekommen eine eigene Funktion in `lib/storage.js` nach dem Muster
+  von `uploadPhoto`.
 - Sicherheits-Middleware (helmet, rate-limit, Session-Härtung) nicht entfernen oder abschwächen.
+- **CSRF (verbindlich):** Alle schreibenden Requests werden serverseitig gegen das
+  Session-Token geprüft. Jedes neue HTML-Formular braucht
+  `<input type="hidden" name="_csrf" value="<%= csrf %>">`, jeder neue Fetch-Aufruf
+  den Header `x-csrf-token` (Token aus `<meta name="csrf">`). Multipart-Formulare
+  prüfen das Token in der Route nach dem Multer-Parsing (Muster: `/register`).
 - Öffentliche Job-Daten: nur Stadt anzeigen, keine genauen Adressen (bestehende Konvention in `server.js`).
 - Bestehenden Stil beibehalten: deutsche Kommentare/UI-Texte, Struktur von `server.js` respektieren.
 - Keine neuen Abhängigkeiten ohne erkennbaren Bedarf.

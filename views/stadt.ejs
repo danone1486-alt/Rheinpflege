@@ -12,21 +12,30 @@
   </h1>
 
   <p class="lead fade-up">
-    Geprüfte Studierende aus <%= city.name %> und Umgebung unterstützen Sie zuhause
+    Junge, geprüfte Helferinnen und Helfer aus <%= city.name %> und Umgebung unterstützen Sie zuhause
     oder Ihre Einrichtung — persönlich vermittelt, fair bezahlt.
   </p>
 
   <div class="hero-actions fade-up fade-up-d2">
     <a href="/hilfe#anfrage" class="btn btn-primary btn-lg">Hilfe anfragen</a>
-    <a href="/register" class="btn btn-ghost btn-lg">Als Student:in bewerben</a>
+    <a href="/register" class="btn btn-ghost btn-lg">Als Helfer:in bewerben</a>
   </div>
 </section>
 
 <section class="section">
   <div class="container">
     <div class="stats-band">
-      <div class="stat reveal"><div class="num" data-count="<%= studentCount %>"><%= studentCount %></div><div class="label">Geprüfte Helfer in <%= city.name %></div></div>
-      <div class="stat reveal reveal-d1"><div class="num" data-count="<%= jobCount %>"><%= jobCount %></div><div class="label">Aktive Einsätze</div></div>
+      <%# Null-Werte weglassen — „0 Helfer" wirbt nicht %>
+      <% if (studentCount > 0) { %>
+        <div class="stat reveal"><div class="num" data-count="<%= studentCount %>"><%= studentCount %></div><div class="label"><%= studentCount === 1 ? 'Geprüfte Hilfe' : 'Geprüfte Helfer' %> in <%= city.name %></div></div>
+      <% } else { %>
+        <div class="stat reveal"><div class="num">7<small style="font-size:0.5em">&nbsp;Tage</small></div><div class="label">bis zur passenden Hilfe — unser Ziel</div></div>
+      <% } %>
+      <% if (jobCount > 0) { %>
+        <div class="stat reveal reveal-d1"><div class="num" data-count="<%= jobCount %>"><%= jobCount %></div><div class="label"><%= jobCount === 1 ? 'Aktiver Einsatz' : 'Aktive Einsätze' %></div></div>
+      <% } else { %>
+        <div class="stat reveal reveal-d1"><div class="num">100<small style="font-size:0.5em">&nbsp;%</small></div><div class="label">persönlich geprüfte Helfer</div></div>
+      <% } %>
       <div class="stat reveal reveal-d2"><div class="num">24<small style="font-size:0.5em">h</small></div><div class="label">Rückruf-Garantie</div></div>
     </div>
   </div>
@@ -45,7 +54,7 @@
       </div>
       <div class="card card-hover reveal reveal-d1">
         <div class="icon"><svg class="ico"><use href="#i-users"/></svg></div>
-        <h3>Für Studierende in <%= city.name %></h3>
+        <h3>Für junge Helfer:innen in <%= city.name %></h3>
         <p>Fair bezahlter Minijob mit Sinn: Du hilfst Menschen in deiner Nähe, teilst dir
            die Zeiten flexibel ein und wirst von uns persönlich eingeteilt.</p>
         <a href="/register" class="btn btn-ghost" style="margin-top:0.9rem">Jetzt bewerben</a>

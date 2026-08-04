@@ -15,6 +15,7 @@ const fs = require('fs');
 const { supabase, supabaseAuth } = require('./lib/supabase');
 const mailer = require('./lib/mailer');
 const n8n = require('./lib/n8n');
+const storage = require('./lib/storage');
 
 const app = express();
 const PORT = process.env.PORT || 3201;
@@ -110,31 +111,22 @@ async function ensureAdmin() {
 
 // ============================================================
 // Uploads – NICHT öffentlich, Auslieferung nur über Auth-Routen
+// Neue Uploads: Supabase Storage über lib/storage.js (Bilder werden dort
+// auf Qualität 80 komprimiert — verbindliche Regel, siehe AGENTS.md).
+// uploadRoot bleibt nur für Alt-Dateien aus der Zeit vor Supabase Storage.
 // ============================================================
-// Vercel: Dateisystem ist read-only, nur /tmp beschreibbar (Dateien dort NICHT
-// persistent — dauerhafte Lösung: Supabase Storage, siehe AGENTS.md/offene Punkte)
 const uploadRoot = process.env.VERCEL
   ? path.join('/tmp', 'uploads')
   : path.join(__dirname, 'uploads');
-fs.mkdirSync(path.join(uploadRoot, 'photos'), { recursive: true });
-fs.mkdirSync(path.join(uploadRoot, 'cvs'), { recursive: true });
 
 const ALLOWED = {
-  photo: { mimes: ['image/jpeg', 'image/png', 'image/webp'], dir: 'photos' },
-  cv:    { mimes: ['application/pdf'], dir: 'cvs' },
+  photo: { mimes: ['image/jpeg', 'image/png', 'image/webp'] },
+  cv:    { mimes: ['application/pdf'] },
 };
 
+// Dateien im Speicher entgegennehmen — Komprimierung & Ablage macht lib/storage.js
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => {
-      const spec = ALLOWED[file.fieldname];
-      cb(spec ? null : new Error('Unbekanntes Feld'), spec && path.join(uploadRoot, spec.dir));
-    },
-    filename: (req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase().replace(/[^a-z0-9.]/g, '').slice(0, 8);
-      cb(null, `${file.fieldname}_${Date.now()}_${crypto.randomBytes(6).toString('hex')}${ext}`);
-    },
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 2 },
   fileFilter: (req, file, cb) => {
     const spec = ALLOWED[file.fieldname];
@@ -185,6 +177,19 @@ app.use(session({
 app.use(flash());
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: IS_PROD ? '7d' : 0 }));
 
+// Dynamische Seiten nie cachen (Flash-Meldungen, Formulare, Login-Zustand) —
+// statische Assets sind oben schon bedient und cachen normal
+app.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+// Datums-Helfer für Templates (deutsch, Zeitzone Berlin — Server kann UTC laufen)
+const fmtDate = iso => new Date(iso).toLocaleDateString('de-DE',
+  { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });
+const fmtDateTime = iso => new Date(iso).toLocaleString('de-DE',
+  { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }) + ' Uhr';
+
 // Gemeinsame Template-Variablen
 app.use((req, res, next) => {
   res.locals.currentUser = req.session.userId
@@ -193,14 +198,39 @@ app.use((req, res, next) => {
   res.locals.error = req.flash('error');
   res.locals.success = req.flash('success');
   res.locals.path = req.path;
+  res.locals.canonicalUrl = BASE_URL.replace(/\/$/, '') + (req.path === '/' ? '' : req.path);
+  res.locals.fmtDate = fmtDate;
+  res.locals.fmtDateTime = fmtDateTime;
   next();
 });
 
-// Admin-Bootstrap genau einmal pro Instanz (Serverless: beim ersten Request)
+// CSRF-Schutz: Token pro Session; alle schreibenden Requests müssen ihn mitschicken
+// (Formulare: hidden input _csrf; Board-API: Header x-csrf-token aus <meta name="csrf">).
+// Multipart-Formulare (/register) werden nach dem Multer-Parsing in der Route geprüft.
+app.use((req, res, next) => {
+  if (!req.session.csrf) req.session.csrf = crypto.randomBytes(24).toString('base64url');
+  res.locals.csrf = req.session.csrf;
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  if (req.is('multipart/form-data')) return next();
+  const token = req.body?._csrf || req.get('x-csrf-token');
+  if (token !== req.session.csrf) {
+    if (req.get('content-type')?.includes('application/json')) {
+      return res.status(403).json({ error: 'Sitzung abgelaufen — bitte Seite neu laden.' });
+    }
+    res.status(403);
+    req.flash('error', 'Die Sitzung ist abgelaufen. Bitte versuche es erneut.');
+    return res.redirect(req.get('referer') || '/');
+  }
+  next();
+});
+
+// Bootstrap genau einmal pro Instanz (Serverless: beim ersten Request):
+// Admin-Konto synchronisieren + Storage-Bucket sicherstellen
 let bootstrapPromise = null;
 function bootstrap() {
   if (!bootstrapPromise) {
-    bootstrapPromise = ensureAdmin().catch(err => { bootstrapPromise = null; throw err; });
+    bootstrapPromise = Promise.all([ensureAdmin(), storage.ensureBucket()])
+      .catch(err => { bootstrapPromise = null; throw err; });
   }
   return bootstrapPromise;
 }
@@ -208,6 +238,22 @@ app.use((req, res, next) => { bootstrap().then(() => next(), next); });
 
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
 const apiLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
+
+// Numerische Routen-Parameter absichern: /jobs/abc → saubere 404 statt DB-Fehler (500)
+for (const param of ['id', 'userId']) {
+  app.param(param, (req, res, next, value) => {
+    if (!/^\d+$/.test(value)) {
+      return res.status(404).render('404', { title: 'Seite nicht gefunden – CleanTeam' });
+    }
+    next();
+  });
+}
+
+// Telefonnummern: nur Ziffern/übliche Formatzeichen, mindestens 6 Ziffern
+function validPhone(value) {
+  const digits = (value.match(/\d/g) || []).length;
+  return digits >= 6 && /^[+0-9][\d\s()/.\-]*$/.test(value);
+}
 
 function requireAuth(req, res, next) {
   if (req.session.userId) return next();
@@ -219,6 +265,16 @@ function requireAdmin(req, res, next) {
   res.status(403);
   req.flash('error', 'Keine Berechtigung.');
   res.redirect('/');
+}
+
+// Jobangebote nur für freigeschaltete Angestellte (pending sieht erst das Profil)
+async function requireApproved(req, res, next) {
+  if (req.session.role === 'admin') return next();
+  const u = must(await supabase.from('users').select('status')
+    .eq('id', req.session.userId).maybeSingle());
+  if (u?.status === 'approved') return next();
+  req.flash('error', 'Jobangebote siehst du, sobald dein Profil freigeschaltet ist.');
+  res.redirect('/profile');
 }
 
 // ============================================================
@@ -268,12 +324,20 @@ app.post('/hilfe', apiLimiter, async (req, res) => {
   const needsRaw = Array.isArray(req.body.needs) ? req.body.needs : [req.body.needs].filter(Boolean);
   const needs = needsRaw.filter(n => NEED_OPTIONS.includes(n));
 
-  if (name.length < 2 || phone.length < 5 || !city) {
+  if (name.length < 2 || !phone || !city) {
     req.flash('error', 'Bitte Name, Telefonnummer und Stadt angeben.');
+    return res.redirect('/hilfe#anfrage');
+  }
+  if (!validPhone(phone)) {
+    req.flash('error', 'Bitte eine gültige Telefonnummer angeben — wir rufen Sie darüber zurück.');
     return res.redirect('/hilfe#anfrage');
   }
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     req.flash('error', 'Bitte eine gültige E-Mail-Adresse angeben (oder das Feld leer lassen).');
+    return res.redirect('/hilfe#anfrage');
+  }
+  if (req.body.privacy !== 'on') {
+    req.flash('error', 'Bitte bestätigen Sie die Datenschutzhinweise.');
     return res.redirect('/hilfe#anfrage');
   }
 
@@ -321,38 +385,84 @@ app.get('/so-funktionierts', (req, res) => {
   res.render('so-funktionierts', { title: 'So funktioniert’s – CleanTeam' });
 });
 
+// ===== Rechtliches & SEO =====
+app.get('/impressum', (req, res) => {
+  res.render('impressum', { title: 'Impressum – CleanTeam' });
+});
+
+app.get('/datenschutz', (req, res) => {
+  res.render('datenschutz', { title: 'Datenschutzerklärung – CleanTeam' });
+});
+
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send([
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /admin',
+    'Disallow: /api/',
+    'Disallow: /files/',
+    'Disallow: /profile',
+    'Disallow: /jobs',
+    '',
+    `Sitemap: ${BASE_URL.replace(/\/$/, '')}/sitemap.xml`,
+    '',
+  ].join('\n'));
+});
+
+app.get('/sitemap.xml', async (req, res) => {
+  const cities = await activeCities();
+  const staticPaths = ['/', '/hilfe', '/staedte', '/so-funktionierts', '/register', '/impressum', '/datenschutz'];
+  const urls = [...staticPaths, ...cities.map(c => `/staedte/${c.slug}`)]
+    .map(p => `  <url><loc>${BASE_URL.replace(/\/$/, '')}${p === '/' ? '' : p}</loc></url>`)
+    .join('\n');
+  res.type('application/xml').send(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+});
+
 app.get('/login', (req, res) => {
   if (req.session.userId) return res.redirect(req.session.role === 'admin' ? '/admin' : '/jobs');
-  res.render('login', { title: 'Anmelden – CleanTeam' });
+  res.render('login', { title: 'Anmelden – CleanTeam', formEmail: req.flash('form_email')[0] || '' });
 });
 
 app.post('/login', authLimiter, async (req, res) => {
   const email = String(req.body.email || '').trim();
   const password = String(req.body.password || '');
+  // Bei Fehlern bleibt die E-Mail vorbefüllt (ein Tippversuch weniger)
+  const failWith = msg => {
+    req.flash('error', msg);
+    req.flash('form_email', email);
+    res.redirect('/login');
+  };
   // Passwort-Prüfung über den separaten Auth-Client (siehe lib/supabase.js);
   // generische Fehlermeldung (kein User-Enumeration)
   const { data: auth, error: authError } = await supabaseAuth.auth.signInWithPassword({ email, password });
-  const user = auth?.user
-    ? must(await supabase.from('users').select('*').eq('auth_id', auth.user.id).maybeSingle())
-    : null;
-  if (authError || !user) {
-    req.flash('error', 'E-Mail oder Passwort ist falsch.');
-    return res.redirect('/login');
-  }
-  if (user.status === 'pending') {
-    req.flash('error', 'Dein Profil wird noch geprüft. Du erhältst eine Rückmeldung innerhalb von 24 Stunden.');
-    return res.redirect('/login');
+  if (authError || !auth?.user) return failWith('E-Mail oder Passwort ist falsch.');
+
+  let user = must(await supabase.from('users').select('*').eq('auth_id', auth.user.id).maybeSingle());
+  if (!user) {
+    // Auth-Konto existiert (z. B. manuell im Supabase-Dashboard angelegt), aber
+    // ohne Profil — Profil automatisch nachziehen statt „Passwort falsch"
+    user = must(await supabase.from('users').insert({
+      name: auth.user.user_metadata?.name || email.split('@')[0],
+      email,
+      auth_id: auth.user.id,
+    }).select('*').single());
   }
   if (user.status === 'rejected') {
-    req.flash('error', 'Deine Registrierung wurde leider nicht angenommen.');
-    return res.redirect('/login');
+    return failWith('Deine Registrierung wurde leider nicht angenommen.');
   }
+  if (user.status === 'blocked') {
+    return failWith('Dein Konto ist derzeit gesperrt. Bitte melde dich bei uns, wenn du Fragen hast.');
+  }
+  // 'pending' darf sich anmelden — sieht den Prüfstatus als Erstes im Profil
   req.session.regenerate(err => {
     if (err) return res.redirect('/login');
     req.session.userId = user.id;
     req.session.name = user.name;
     req.session.role = user.role;
-    res.redirect(user.role === 'admin' ? '/admin' : '/jobs');
+    // Session VOR dem Redirect speichern — sonst kann der Browser die Folgeseite
+    // anfordern, bevor die neue Session in Postgres liegt (Race → „Bitte anmelden")
+    req.session.save(() => res.redirect(user.role === 'admin' ? '/admin' : '/profile'));
   });
 });
 
@@ -374,23 +484,33 @@ app.post('/register', authLimiter, (req, res) => {
     const password = String(req.body.password || '');
     const confirm = String(req.body.confirmPassword || '');
 
-    const cleanup = () => {
-      for (const f of Object.values(req.files || {}).flat()) fs.unlink(f.path, () => {});
-    };
-
+    // CSRF: Multipart wird erst hier geparst, daher Prüfung in der Route
+    if (req.body._csrf !== req.session.csrf) {
+      req.flash('error', 'Die Sitzung ist abgelaufen. Bitte versuche es erneut.');
+      return res.redirect('/register');
+    }
     if (!name || name.length < 2 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      cleanup();
       req.flash('error', 'Bitte Name und eine gültige E-Mail-Adresse angeben.');
       return res.redirect('/register');
     }
+    if (phone && !validPhone(phone)) {
+      req.flash('error', 'Bitte eine gültige Telefonnummer angeben (oder das Feld leer lassen).');
+      return res.redirect('/register');
+    }
     if (password.length < 8) {
-      cleanup();
       req.flash('error', 'Das Passwort muss mindestens 8 Zeichen lang sein.');
       return res.redirect('/register');
     }
     if (password !== confirm) {
-      cleanup();
       req.flash('error', 'Die Passwörter stimmen nicht überein.');
+      return res.redirect('/register');
+    }
+    if (!req.files?.photo?.[0] || !req.files?.cv?.[0]) {
+      req.flash('error', 'Bitte Profilfoto und Lebenslauf hochladen — beides brauchen wir für die Prüfung.');
+      return res.redirect('/register');
+    }
+    if (req.body.privacy !== 'on') {
+      req.flash('error', 'Bitte bestätige die Datenschutzhinweise.');
       return res.redirect('/register');
     }
     try {
@@ -399,21 +519,33 @@ app.post('/register', authLimiter, (req, res) => {
         email, password, email_confirm: true, user_metadata: { name },
       });
       if (authError) {
-        cleanup();
         req.flash('error', authError.code === 'email_exists' || /already/i.test(authError.message)
           ? 'Diese E-Mail-Adresse ist bereits registriert.'
           : 'Registrierung fehlgeschlagen. Bitte versuche es erneut.');
         return res.redirect('/register');
       }
-      // 2) Profil anlegen — schlägt es fehl, Auth-Konto wieder entfernen
-      const photo = req.files?.photo?.[0]?.filename || null;
-      const cv = req.files?.cv?.[0]?.filename || null;
+      // 2) Dateien nach Supabase Storage (Foto wird dabei auf Qualität 80 komprimiert)
+      let photo = null, cv = null;
+      try {
+        if (req.files?.photo?.[0]) photo = await storage.uploadPhoto(req.files.photo[0].buffer);
+        if (req.files?.cv?.[0]) cv = await storage.uploadCv(req.files.cv[0].buffer);
+      } catch (uploadError) {
+        console.error(uploadError);
+        await supabase.auth.admin.deleteUser(created.user.id).catch(() => {});
+        storage.removeInBackground([photo, cv]);
+        req.flash('error', 'Upload fehlgeschlagen. Bitte versuche es erneut.');
+        return res.redirect('/register');
+      }
+      // 3) Profil anlegen — schlägt es fehl, Auth-Konto & Dateien wieder entfernen
+      const weeklyHoursRaw = parseFloat(req.body.weekly_hours);
       const { error } = await supabase.from('users').insert({
         name, email, phone, city, photo_path: photo, cv_path: cv, auth_id: created.user.id,
+        weekly_hours: weeklyHoursRaw >= 1 && weeklyHoursRaw <= 40 ? weeklyHoursRaw : null,
+        availability: String(req.body.availability || '').trim().slice(0, 300),
       });
       if (error) {
         await supabase.auth.admin.deleteUser(created.user.id).catch(() => {});
-        cleanup();
+        storage.removeInBackground([photo, cv]);
         req.flash('error', error.code === '23505'
           ? 'Diese E-Mail-Adresse ist bereits registriert.'
           : 'Registrierung fehlgeschlagen. Bitte versuche es erneut.');
@@ -425,7 +557,6 @@ app.post('/register', authLimiter, (req, res) => {
       req.flash('success', 'Bewerbung eingegangen! Wir prüfen dein Profil innerhalb von 24 Stunden.');
       res.redirect('/login');
     } catch (e) {
-      cleanup();
       console.error(e);
       req.flash('error', 'Registrierung fehlgeschlagen. Bitte versuche es erneut.');
       res.redirect('/register');
@@ -454,7 +585,7 @@ async function findValidResetUser(token) {
 
 app.get('/forgot', (req, res) => {
   if (req.session.userId) return res.redirect('/jobs');
-  res.render('forgot', { title: 'Passwort vergessen – CleanTeam' });
+  res.render('forgot', { title: 'Passwort vergessen – CleanTeam', sent: false, email: '' });
 });
 
 app.post('/forgot', authLimiter, async (req, res) => {
@@ -471,9 +602,8 @@ app.post('/forgot', authLimiter, async (req, res) => {
       mailer.passwordReset(user, `${BASE_URL}/reset/${token}`);
     }
   }
-  // Immer gleiche Antwort (kein User-Enumeration)
-  req.flash('success', 'Falls ein Konto mit dieser E-Mail existiert, haben wir dir einen Link zum Zurücksetzen geschickt.');
-  res.redirect('/login');
+  // Immer gleiche Antwort (kein User-Enumeration) — als unübersehbare Bestätigungsseite
+  res.render('forgot', { title: 'Passwort vergessen – CleanTeam', sent: true, email });
 });
 
 app.get('/reset/:token', async (req, res) => {
@@ -516,23 +646,50 @@ app.post('/reset/:token', authLimiter, async (req, res) => {
 // ============================================================
 // Studenten-Bereich  (Adresse bleibt verborgen – nur Stadt!)
 // ============================================================
-app.get('/jobs', requireAuth, async (req, res) => {
+app.get('/jobs', requireAuth, requireApproved, async (req, res) => {
   const cityFilter = String(req.query.city || '').trim();
-  let jobs = must(await supabase.from('jobs_overview')
-    .select('id,title,description,category,city,hourly_pay,schedule,max_students,requirements,created_at,assigned_count')
+  const jobs = must(await supabase.from('jobs_overview')
+    .select('id,title,description,category,city,lat,lng,hourly_pay,schedule,max_students,requirements,visit_interval,hours_per_week,created_at,assigned_count')
     .eq('active', true).order('created_at', { ascending: false }));
 
   const cities = [...new Set(jobs.map(j => j.city))].sort();
-  if (cityFilter) jobs = jobs.filter(j => j.city === cityFilter);
+
+  // Karten-Pins: eine Position je Stadt (aus Job-Koordinaten, normalisiert auf die
+  // stilisierte Karte; ohne Koordinaten deterministisch verteilt)
+  const byCity = new Map();
+  for (const j of jobs) {
+    if (!byCity.has(j.city)) byCity.set(j.city, { city: j.city, count: 0, lats: [], lngs: [] });
+    const e = byCity.get(j.city);
+    e.count++;
+    if (j.lat && j.lng) { e.lats.push(j.lat); e.lngs.push(j.lng); }
+  }
+  const cityEntries = [...byCity.values()].sort((a, b) => a.city.localeCompare(b.city));
+  const avg = arr => arr.reduce((s, v) => s + v, 0) / arr.length;
+  const located = cityEntries.filter(e => e.lats.length);
+  const lats = located.map(e => avg(e.lats)), lngs = located.map(e => avg(e.lngs));
+  const [minLat, maxLat] = [Math.min(...lats), Math.max(...lats)];
+  const [minLng, maxLng] = [Math.min(...lngs), Math.max(...lngs)];
+  const FALLBACK_SPOTS = [[32, 42], [62, 30], [48, 66], [22, 66], [74, 56], [40, 24], [68, 78], [18, 32]];
+  let fallbackIdx = 0;
+  const pins = cityEntries.map(e => {
+    let x, y;
+    if (e.lats.length && located.length > 1 && maxLat > minLat && maxLng > minLng) {
+      x = 12 + 76 * ((avg(e.lngs) - minLng) / (maxLng - minLng));
+      y = 16 + 62 * (1 - (avg(e.lats) - minLat) / (maxLat - minLat));
+    } else {
+      [x, y] = FALLBACK_SPOTS[fallbackIdx++ % FALLBACK_SPOTS.length];
+    }
+    return { city: e.city, count: e.count, x: Math.round(x), y: Math.round(y) };
+  });
 
   const mine = must(await supabase.from('applications')
     .select('job_id,status').eq('student_id', req.session.userId));
   const myMap = Object.fromEntries(mine.map(a => [a.job_id, a.status]));
 
-  res.render('jobs', { title: 'Einsätze – CleanTeam', jobs, cities, cityFilter, myMap });
+  res.render('jobs', { title: 'Jobangebote – CleanTeam', jobs, cities, cityFilter, myMap, pins });
 });
 
-app.post('/jobs/:id/interest', requireAuth, async (req, res) => {
+app.post('/jobs/:id/interest', requireAuth, requireApproved, async (req, res) => {
   const job = must(await supabase.from('jobs')
     .select('id,max_students').eq('id', req.params.id).eq('active', true).maybeSingle());
   if (!job) { req.flash('error', 'Einsatz nicht gefunden.'); return res.redirect('/jobs'); }
@@ -546,7 +703,7 @@ app.post('/jobs/:id/interest', requireAuth, async (req, res) => {
   res.redirect('/jobs');
 });
 
-app.post('/jobs/:id/withdraw', requireAuth, async (req, res) => {
+app.post('/jobs/:id/withdraw', requireAuth, requireApproved, async (req, res) => {
   const deleted = must(await supabase.from('applications').delete()
     .eq('job_id', req.params.id).eq('student_id', req.session.userId)
     .eq('status', 'interested').select('id'));
@@ -556,9 +713,15 @@ app.post('/jobs/:id/withdraw', requireAuth, async (req, res) => {
   res.redirect('/jobs');
 });
 
+// Auszahlung: gesammelt zum 15. des Folgemonats des Einsatzdatums
+function payoutDateFor(workDate) {
+  const d = new Date(workDate);
+  return new Date(d.getFullYear(), d.getMonth() + 1, 15);
+}
+
 app.get('/profile', requireAuth, async (req, res) => {
   const user = must(await supabase.from('users')
-    .select('id,name,email,phone,city,status,photo_path,cv_path,created_at')
+    .select('id,name,email,phone,city,status,photo_path,cv_path,weekly_hours,availability,work_days,paused,created_at')
     .eq('id', req.session.userId).single());
   // Volle Adresse NUR für zugewiesene Einsätze
   const assignedRows = must(await supabase.from('applications')
@@ -573,7 +736,100 @@ app.get('/profile', requireAuth, async (req, res) => {
     .order('created_at', { ascending: false }));
   const interested = interestedRows.map(r => r.jobs);
 
-  res.render('profile', { title: 'Mein Bereich – CleanTeam', user, assigned, interested });
+  // Eigene Einsatz-Nachweise inkl. Verdienst & Auszahlungs-Prognose
+  const entryRows = must(await supabase.from('time_entries')
+    .select('id,work_date,hours,note,status, jobs!inner(id,title,city,hourly_pay)')
+    .eq('student_id', req.session.userId)
+    .order('work_date', { ascending: false }).limit(50));
+  const timeEntries = entryRows.map(t => ({
+    ...t,
+    amount: Number(t.hours) * Number(t.jobs.hourly_pay),
+    payoutDate: payoutDateFor(t.work_date),
+  }));
+
+  // Verdienst-Übersicht: aktueller Monat + insgesamt offen
+  const now = new Date();
+  const thisMonth = timeEntries.filter(t => {
+    const d = new Date(t.work_date);
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+  });
+  const earnings = {
+    monthHours: thisMonth.reduce((s, t) => s + Number(t.hours), 0),
+    monthAmount: thisMonth.reduce((s, t) => s + t.amount, 0),
+    nextPayout: timeEntries.length ? payoutDateFor(timeEntries[0].work_date) : null,
+  };
+
+  res.render('profile', { title: 'Profil – CleanTeam', user, assigned, interested, timeEntries, earnings });
+});
+
+// Verfügbarkeit selbst pflegen: Arbeitstage + Zeitkontingent (0,5-h-Takt)
+const WORK_DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+app.post('/profile/availability', requireAuth, async (req, res) => {
+  const hours = parseFloat(String(req.body.weekly_hours || '').replace(',', '.'));
+  if (!(hours >= 0.5 && hours <= 40) || Math.round(hours * 2) !== hours * 2) {
+    req.flash('error', 'Bitte das Zeitkontingent in halben Stunden angeben (0,5 bis 40).');
+    return res.redirect('/profile');
+  }
+  const daysRaw = Array.isArray(req.body.work_days) ? req.body.work_days : [req.body.work_days].filter(Boolean);
+  const workDays = WORK_DAYS.filter(d => daysRaw.includes(d));
+  if (!workDays.length) {
+    req.flash('error', 'Bitte mindestens einen Arbeitstag auswählen.');
+    return res.redirect('/profile');
+  }
+  must(await supabase.from('users').update({
+    weekly_hours: hours,
+    work_days: workDays,
+    availability: String(req.body.availability || '').trim().slice(0, 300),
+  }).eq('id', req.session.userId).eq('role', 'student'));
+  n8n.notify('student.availability_updated', { studentId: req.session.userId, weeklyHours: hours, workDays });
+  req.flash('success', 'Verfügbarkeit gespeichert — danke!');
+  res.redirect('/profile');
+});
+
+// Selbst-Pause (Urlaub/Auszeit): pausierte Angestellte erscheinen nicht im Vermittlungs-Pool
+app.post('/profile/pause', requireAuth, async (req, res) => {
+  const user = must(await supabase.from('users').select('id,paused')
+    .eq('id', req.session.userId).eq('role', 'student').maybeSingle());
+  if (user) {
+    must(await supabase.from('users').update({ paused: !user.paused }).eq('id', user.id));
+    req.flash('success', user.paused
+      ? 'Willkommen zurück! Du bist wieder für Einsätze verfügbar.'
+      : 'Du bist jetzt pausiert und wirst nicht mehr eingeteilt, bis du zurück bist.');
+  }
+  res.redirect('/profile');
+});
+
+// Einsatz-Nachweis erfassen (nur für zugewiesene Einsätze) — Grundlage der Abrechnung
+app.post('/profile/time', requireAuth, async (req, res) => {
+  const jobId = parseInt(req.body.job_id, 10);
+  const hours = parseFloat(String(req.body.hours || '').replace(',', '.'));
+  const workDate = String(req.body.work_date || '');
+  const note = String(req.body.note || '').trim().slice(0, 300);
+
+  const assigned = Number.isInteger(jobId) ? must(await supabase.from('applications')
+    .select('id').eq('job_id', jobId).eq('student_id', req.session.userId)
+    .eq('status', 'assigned').maybeSingle()) : null;
+  if (!assigned) {
+    req.flash('error', 'Nachweise kannst du nur für Einsätze erfassen, denen du zugeteilt bist.');
+    return res.redirect('/profile');
+  }
+  if (!(hours > 0 && hours <= 12)) {
+    req.flash('error', 'Bitte gib die Stunden an (0,25 bis 12).');
+    return res.redirect('/profile');
+  }
+  const d = new Date(workDate);
+  const now = new Date();
+  if (Number.isNaN(d.getTime()) || d > now || (now - d) > 60 * 24 * 60 * 60 * 1000) {
+    req.flash('error', 'Bitte ein gültiges Datum wählen (nicht in der Zukunft, max. 60 Tage her).');
+    return res.redirect('/profile');
+  }
+  must(await supabase.from('time_entries').insert({
+    job_id: jobId, student_id: req.session.userId, work_date: workDate, hours, note,
+  }));
+  n8n.notify('time_entry.created', { jobId, studentId: req.session.userId, workDate, hours });
+  req.flash('success', 'Einsatz erfasst — danke! Er erscheint jetzt in der Abrechnung.');
+  res.redirect('/profile');
 });
 
 // ============================================================
@@ -588,6 +844,16 @@ function serveUserFile(kind) {
     const col = kind === 'photo' ? 'photo_path' : 'cv_path';
     const user = must(await supabase.from('users').select(col).eq('id', targetId).maybeSingle());
     if (!user || !user[col]) return res.status(404).end();
+
+    // Neue Dateien liegen in Supabase Storage (Pfad enthält "/")
+    if (user[col].includes('/')) {
+      const file = await storage.download(user[col]);
+      if (!file) return res.status(404).end();
+      res.type(file.contentType);
+      return res.send(file.buffer);
+    }
+
+    // Alt-Dateien aus der Zeit vor Supabase Storage: lokale Ablage
     const dir = kind === 'photo' ? 'photos' : 'cvs';
     const filePath = path.join(uploadRoot, dir, path.basename(user[col]));
     if (!fs.existsSync(filePath)) return res.status(404).end();
@@ -601,16 +867,19 @@ app.get('/files/cv/:userId', requireAuth, serveUserFile('cv'));
 // Admin
 // ============================================================
 app.get('/admin', requireAdmin, async (req, res) => {
-  const [pendingRes, studentsRes, jobsRes, assignRes, leadsRes, customersRes, citiesRes] = await Promise.all([
+  const [pendingRes, studentsRes, jobsRes, assignRes, leadsRes, customersRes, citiesRes, entriesRes] = await Promise.all([
     supabase.from('users').select('*')
       .eq('status', 'pending').eq('role', 'student').order('created_at'),
-    supabase.from('users').select('id,name,email,phone,city,status,photo_path,cv_path,created_at')
+    supabase.from('users').select('id,name,email,phone,city,status,photo_path,cv_path,weekly_hours,availability,work_days,paused,created_at')
       .eq('role', 'student').neq('status', 'pending').order('created_at', { ascending: false }),
     supabase.from('jobs_overview').select('*').order('created_at', { ascending: false }),
     supabase.from('applications').select('id', { count: 'exact', head: true }).eq('status', 'assigned'),
     supabase.from('leads').select('*').order('created_at', { ascending: false }),
     supabase.from('customers').select('*').order('created_at', { ascending: false }),
     supabase.from('cities').select('*').order('name'),
+    supabase.from('time_entries')
+      .select('id,work_date,hours,note,status,created_at, jobs!inner(id,title,city,customer_id), users!inner(id,name)')
+      .order('work_date', { ascending: false }).limit(300),
   ]);
   const pending = must(pendingRes);
   const students = must(studentsRes);
@@ -618,6 +887,7 @@ app.get('/admin', requireAdmin, async (req, res) => {
   const leads = must(leadsRes);
   const customers = must(customersRes);
   const cities = must(citiesRes);
+  const timeEntries = must(entriesRes);
   const stats = {
     activeJobs: jobs.filter(j => j.active).length,
     pendingCount: pending.length,
@@ -625,24 +895,58 @@ app.get('/admin', requireAdmin, async (req, res) => {
     assignments: assignRes.count ?? 0,
     newLeads: leads.filter(l => l.status === 'new').length,
     activeCustomers: customers.filter(c => c.active).length,
+    openHours: timeEntries.filter(t => t.status === 'open').reduce((s, t) => s + Number(t.hours), 0),
   };
   res.render('admin', {
     title: 'Dashboard – CleanTeam',
-    pending, students, jobs, leads, customers, cities, stats, needOptions: NEED_OPTIONS,
+    pending, students, jobs, leads, customers, cities, timeEntries, stats, needOptions: NEED_OPTIONS,
   });
+});
+
+// ===== Angestellte sperren / entsperren =====
+app.post('/admin/students/:id/block', requireAdmin, async (req, res) => {
+  const updated = must(await supabase.from('users').update({ status: 'blocked' })
+    .eq('id', req.params.id).eq('role', 'student').eq('status', 'approved').select('name'));
+  req.flash(updated.length ? 'success' : 'error',
+    updated.length ? `${updated[0].name} wurde gesperrt.` : 'Konto nicht gefunden.');
+  res.redirect('/admin#students');
+});
+
+app.post('/admin/students/:id/unblock', requireAdmin, async (req, res) => {
+  const updated = must(await supabase.from('users').update({ status: 'approved' })
+    .eq('id', req.params.id).eq('role', 'student').eq('status', 'blocked').select('name'));
+  req.flash(updated.length ? 'success' : 'error',
+    updated.length ? `${updated[0].name} ist wieder freigeschaltet.` : 'Konto nicht gefunden.');
+  res.redirect('/admin#students');
+});
+
+// ===== Abrechnung: offene Nachweise als abgerechnet markieren =====
+app.post('/admin/billing/settle', requireAdmin, async (req, res) => {
+  const ids = String(req.body.ids || '').split(',').map(s => parseInt(s, 10))
+    .filter(n => Number.isInteger(n) && n > 0);
+  if (!ids.length) {
+    req.flash('error', 'Keine Einträge ausgewählt.');
+    return res.redirect('/admin#billing');
+  }
+  const updated = must(await supabase.from('time_entries').update({ status: 'billed' })
+    .in('id', ids).eq('status', 'open').select('id'));
+  n8n.notify('billing.settled', { count: updated.length });
+  req.flash('success', `${updated.length} ${updated.length === 1 ? 'Nachweis' : 'Nachweise'} als abgerechnet markiert.`);
+  res.redirect('/admin#billing');
 });
 
 // ===== Leads (Kunden-Anfragen) =====
 app.post('/admin/leads/:id/status', requireAdmin, async (req, res) => {
   const status = String(req.body.status || '');
-  if (!['contacted', 'lost'].includes(status)) {
+  const labels = { new: 'Anfrage auf „Neu" zurückgesetzt.', contacted: 'Anfrage als kontaktiert markiert.', lost: 'Anfrage als verloren markiert.' };
+  if (!labels[status]) {
     req.flash('error', 'Ungültiger Status.');
     return res.redirect('/admin#leads');
   }
   const updated = must(await supabase.from('leads').update({ status })
     .eq('id', req.params.id).select('id,name,status'));
   if (updated.length) n8n.notify('lead.status_changed', updated[0]);
-  req.flash('success', status === 'contacted' ? 'Lead als kontaktiert markiert.' : 'Lead als verloren markiert.');
+  req.flash('success', labels[status]);
   res.redirect('/admin#leads');
 });
 
@@ -723,16 +1027,19 @@ app.get('/admin/board', requireAdmin, (req, res) => {
 
 app.get('/api/admin/board', requireAdmin, async (req, res) => {
   const jobs = must(await supabase.from('jobs')
-    .select('id,title,city,address,hourly_pay,schedule,category,max_students,active')
+    .select('id,title,city,address,hourly_pay,schedule,category,max_students,active,visit_interval,hours_per_week')
     .eq('active', true).order('city').order('title'));
+  // Nur freigeschaltete, nicht pausierte Angestellte in den Pool
   const apps = must(await supabase.from('applications')
-    .select('id,job_id,student_id,status,users!inner(name,city,photo_path,status)')
-    .eq('users.status', 'approved'));
+    .select('id,job_id,student_id,status,users!inner(name,city,photo_path,status,paused,weekly_hours,availability,work_days)')
+    .eq('users.status', 'approved').eq('users.paused', false));
   res.json({
     jobs,
     applications: apps.map(a => ({
       id: a.id, jobId: a.job_id, studentId: a.student_id, status: a.status,
       name: a.users.name, studentCity: a.users.city, hasPhoto: !!a.users.photo_path,
+      weeklyHours: a.users.weekly_hours, availability: a.users.availability,
+      workDays: a.users.work_days || [],
     })),
   });
 });
@@ -807,8 +1114,26 @@ app.post('/admin/jobs', requireAdmin, async (req, res) => {
   const { title, description, category, city, address, lat, lng, hourly_pay, schedule, max_students, requirements } = req.body;
   if (!title || !city) {
     req.flash('error', 'Titel und Stadt sind Pflichtfelder.');
-    return res.redirect('/admin');
+    return res.redirect('/admin#newjob');
   }
+  // Stadt muss in der Städte-Verwaltung existieren — sonst entstehen Einsätze
+  // in Städten, die es laut Website gar nicht gibt (Stadtseiten, Hilfe-Formular)
+  const knownCity = must(await supabase.from('cities').select('id')
+    .eq('name', String(city).trim()).maybeSingle());
+  if (!knownCity) {
+    req.flash('error', `„${String(city).trim()}" ist noch nicht in der Städte-Verwaltung angelegt. Bitte zuerst im Tab „Städte" anlegen.`);
+    return res.redirect('/admin#newjob');
+  }
+  // Optionale Kundenzuordnung („Neuer Einsatz gehört zum Kunden")
+  const customerIdRaw = parseInt(req.body.customer_id, 10);
+  let customerId = null;
+  if (Number.isInteger(customerIdRaw) && customerIdRaw > 0) {
+    const customer = must(await supabase.from('customers').select('id')
+      .eq('id', customerIdRaw).maybeSingle());
+    customerId = customer?.id ?? null;
+  }
+  const INTERVALS = ['wöchentlich', '2x pro Woche', '3x pro Woche', 'alle 2 Wochen', 'monatlich'];
+  const hoursPerWeek = parseFloat(String(req.body.hours_per_week || '').replace(',', '.'));
   must(await supabase.from('jobs').insert({
     title: String(title).trim(),
     description: String(description || '').trim(),
@@ -821,9 +1146,12 @@ app.post('/admin/jobs', requireAdmin, async (req, res) => {
     schedule: String(schedule || '').trim(),
     max_students: Math.min(Math.max(parseInt(max_students, 10) || 3, 1), 20),
     requirements: String(requirements || '').trim(),
+    customer_id: customerId,
+    visit_interval: INTERVALS.includes(req.body.visit_interval) ? req.body.visit_interval : 'wöchentlich',
+    hours_per_week: hoursPerWeek > 0 && hoursPerWeek <= 40 ? hoursPerWeek : null,
   }));
   req.flash('success', 'Einsatz erstellt.');
-  res.redirect('/admin');
+  res.redirect('/admin#jobs');
 });
 
 app.post('/admin/jobs/:id/toggle', requireAdmin, async (req, res) => {

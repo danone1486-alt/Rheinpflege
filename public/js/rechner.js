@@ -21,12 +21,13 @@
         `(Entlastungsbetrag § 45b SGB XI) — das sind rund <strong>${hours} Stunden Hilfe</strong>, ` +
         `in der Regel <strong>ohne Eigenanteil</strong>.`;
     } else {
-      hoursEl.textContent = '∞';
+      hoursEl.textContent = 'flexibel';
       textEl.innerHTML =
-        'Auch ohne Pflegegrad helfen wir Ihnen gern — flexibel als Privatzahler, ' +
-        'so viele Stunden Sie möchten. <strong>Tipp:</strong> Wir beraten Sie im Erstgespräch, ' +
+        'Auch ohne Pflegegrad helfen wir Ihnen gern — als Privatzahler buchen Sie ' +
+        'so viele Stunden, wie Sie möchten. <strong>Tipp:</strong> Wir beraten Sie im Erstgespräch, ' +
         'ob sich ein Pflegegrad-Antrag für Sie lohnt.';
     }
+    hoursEl.parentElement.classList.toggle('is-text', !(parseInt(grad.value, 10) >= 1));
     calc.classList.remove('bump');
     void calc.offsetWidth; // Animation neu starten
     calc.classList.add('bump');

@@ -3,8 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="CleanTeam vermittelt geprüfte Studierende für Alltagshilfe und Reinigung — für Menschen mit Pflegegrad und für Pflege- und Senioreneinrichtungen.">
+  <meta name="description" content="CleanTeam vermittelt junge, geprüfte Hilfe für Alltagshilfe und Reinigung — für Menschen mit Pflegegrad und für Pflege- und Senioreneinrichtungen.">
   <title><%= title %></title>
+  <link rel="canonical" href="<%= canonicalUrl %>">
+  <meta property="og:title" content="<%= title %>">
+  <meta property="og:description" content="CleanTeam vermittelt junge, geprüfte Hilfe für Alltagshilfe und Reinigung — für Menschen mit Pflegegrad und für Pflege- und Senioreneinrichtungen.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="<%= canonicalUrl %>">
+  <meta property="og:site_name" content="CleanTeam">
+  <meta name="csrf" content="<%= csrf %>">
   <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="%230071e3"/><path d="M32 13l4.8 14.2L51 32l-14.2 4.8L32 51l-4.8-14.2L13 32l14.2-4.8z" fill="white"/></svg>'>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,6 +38,8 @@
     <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
     <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
     <symbol id="i-euro" viewBox="0 0 24 24"><path d="M4 10h12"/><path d="M4 14h9"/><path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.73 5.08A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/><path d="M9.9 9.9a3 3 0 0 0 4.24 4.24"/></symbol>
   </svg>
 
   <% if ((error && error.length) || (success && success.length)) { %>
@@ -42,19 +51,19 @@
 
   <header class="nav">
     <nav class="nav-inner container-wide">
-      <a href="/" class="nav-brand"><span class="mark"><svg class="ico"><use href="#i-sparkle"/></svg></span> CleanTeam</a>
+      <a href="/" class="nav-brand"><span class="mark"><svg class="ico"><use href="#i-sparkle"/></svg></span> <span class="brand-name">CleanTeam</span></a>
       <div class="nav-links">
         <% if (currentUser) { %>
           <% if (currentUser.role === 'admin') { %>
             <a href="/admin" class="<%= path.startsWith('/admin') && path !== '/admin/board' ? 'active' : '' %>">Dashboard</a>
             <a href="/admin/board" class="<%= path === '/admin/board' ? 'active' : '' %>">Vermittlung</a>
           <% } else { %>
-            <a href="/jobs" class="<%= path === '/jobs' ? 'active' : '' %>">Einsätze</a>
-            <a href="/profile" class="<%= path === '/profile' ? 'active' : '' %>">Mein Bereich</a>
+            <a href="/jobs" class="<%= path === '/jobs' ? 'active' : '' %>">Jobangebote</a>
+            <a href="/profile" class="<%= path === '/profile' ? 'active' : '' %>">Profil</a>
           <% } %>
           <span class="hide-mobile" style="color:var(--text-tertiary)">·</span>
           <span class="hide-mobile"><%= currentUser.name.split(' ')[0] %></span>
-          <form action="/logout" method="post"><button type="submit" class="btn btn-quiet btn-sm">Abmelden</button></form>
+          <form action="/logout" method="post"><input type="hidden" name="_csrf" value="<%= csrf %>"><button type="submit" class="btn btn-quiet btn-sm">Abmelden</button></form>
         <% } else { %>
           <a href="/hilfe" class="<%= path === '/hilfe' ? 'active' : '' %>">Hilfe anfragen</a>
           <a href="/staedte" class="hide-mobile <%= path.startsWith('/staedte') ? 'active' : '' %>">Städte</a>

@@ -1,0 +1,72 @@
+<%- include('partials/header') %>
+
+<div class="container" style="max-width:720px">
+  <div class="page-head">
+    <h1>Datenschutzerklärung.</h1>
+    <p>Informationen zur Verarbeitung Ihrer Daten gemäß Art. 13/14 DSGVO</p>
+  </div>
+
+  <div class="card" style="margin-bottom:1.2rem">
+    <h3>1. Verantwortlicher</h3>
+    <p style="color:var(--text-secondary); line-height:1.8">
+      <!-- TODO: echte Firmendaten eintragen, Platzhalter ersetzen -->
+      [Vor- und Nachname / Firmenname]<br>
+      [Straße, PLZ, Ort]<br>
+      E-Mail: [E-Mail-Adresse]
+    </p>
+  </div>
+
+  <div class="card" style="margin-bottom:1.2rem">
+    <h3>2. Welche Daten wir verarbeiten</h3>
+    <p style="color:var(--text-secondary); line-height:1.7">
+      <strong>Hilfe-Anfragen:</strong> Name, Telefonnummer, Stadt, Hilfebedarf, ggf. Pflegegrad,
+      E-Mail und Nachricht — zur Bearbeitung Ihrer Anfrage und für den Rückruf
+      (Art. 6 Abs. 1 lit. b DSGVO).<br><br>
+      <strong>Bewerbungen:</strong> Name, E-Mail, Telefon, Stadt, Profilfoto und Lebenslauf —
+      zur Prüfung der Bewerbung und Vermittlung von Einsätzen (Art. 6 Abs. 1 lit. b DSGVO).
+      Fotos und Lebensläufe sind nur für unser Team sichtbar.<br><br>
+      <strong>Konto &amp; Anmeldung:</strong> E-Mail und Passwort (verschlüsselt gespeichert),
+      Sitzungs-Cookie für den Login-Zustand (Art. 6 Abs. 1 lit. b DSGVO).
+    </p>
+  </div>
+
+  <div class="card" style="margin-bottom:1.2rem">
+    <h3>3. Empfänger &amp; Auftragsverarbeiter</h3>
+    <p style="color:var(--text-secondary); line-height:1.7">
+      <strong>Supabase</strong> (Datenbank &amp; Datei-Speicher, Serverstandort EU) —
+      Speicherung aller Konto-, Anfrage- und Bewerbungsdaten.<br>
+      <strong>Vercel</strong> (Hosting) — Auslieferung der Website.<br>
+      <strong>Brevo</strong> (E-Mail-Versand) — Transaktions-E-Mails wie Bestätigungen
+      und Passwort-Zurücksetzen.<br>
+      Mit allen Dienstleistern bestehen Auftragsverarbeitungsverträge nach Art. 28 DSGVO.
+    </p>
+  </div>
+
+  <div class="card" style="margin-bottom:1.2rem">
+    <h3>4. Cookies</h3>
+    <p style="color:var(--text-secondary); line-height:1.7">
+      Wir verwenden ausschließlich ein technisch notwendiges Sitzungs-Cookie (<code>ct.sid</code>)
+      für die Anmeldung. Es werden keine Tracking- oder Marketing-Cookies gesetzt.
+    </p>
+  </div>
+
+  <div class="card" style="margin-bottom:1.2rem">
+    <h3>5. Speicherdauer</h3>
+    <p style="color:var(--text-secondary); line-height:1.7">
+      Anfragen und Bewerbungsdaten speichern wir, solange es für die Vermittlung nötig ist,
+      und löschen sie auf Wunsch jederzeit. Gesetzliche Aufbewahrungspflichten bleiben unberührt.
+    </p>
+  </div>
+
+  <div class="card" style="margin-bottom:3rem">
+    <h3>6. Ihre Rechte</h3>
+    <p style="color:var(--text-secondary); line-height:1.7">
+      Sie haben das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17),
+      Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch
+      (Art. 21 DSGVO) sowie das Recht auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde.
+      Wenden Sie sich dazu einfach an die oben genannte E-Mail-Adresse.
+    </p>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

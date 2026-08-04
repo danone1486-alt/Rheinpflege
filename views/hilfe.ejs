@@ -12,7 +12,7 @@
   </h1>
 
   <p class="lead fade-up">
-    Geprüfte Studierende unterstützen Sie zuhause — bei Haushalt, Einkauf,
+    Junge, geprüfte Helferinnen und Helfer unterstützen Sie zuhause — bei Haushalt, Einkauf,
     Begleitung und Gesellschaft. Mit Pflegegrad übernimmt die Pflegekasse
     in der Regel die Kosten über den Entlastungsbetrag.
   </p>
@@ -109,7 +109,7 @@
       </div>
       <div class="step reveal reveal-d2">
         <h4>Passende Hilfe erhalten</h4>
-        <p>Wir wählen persönlich eine geprüfte Studentin oder einen geprüften Studenten aus Ihrer Nähe aus — Ziel: innerhalb von 7 Tagen.</p>
+        <p>Wir wählen persönlich eine junge, geprüfte Hilfe aus Ihrer Nähe aus — Ziel: innerhalb von 7 Tagen.</p>
       </div>
       <div class="step reveal reveal-d3">
         <h4>Wir kümmern uns um den Rest</h4>
@@ -132,6 +132,7 @@
         </div>
       </div>
       <form class="card lead-form reveal reveal-d1" action="/hilfe" method="post" id="leadForm">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
         <div class="field-row">
           <div class="field">
             <label for="leadName">Name *</label>
@@ -139,7 +140,9 @@
           </div>
           <div class="field">
             <label for="leadPhone">Telefon *</label>
-            <input type="tel" id="leadPhone" name="phone" required minlength="5" placeholder="Für unseren Rückruf">
+            <input type="tel" id="leadPhone" name="phone" required inputmode="tel"
+                   pattern="[0-9+][0-9 \(\)\/\.\-]{5,}" data-errmsg="Bitte eine gültige Telefonnummer eingeben — wir rufen Sie darüber zurück."
+                   placeholder="Für unseren Rückruf">
           </div>
         </div>
         <div class="field-row">
@@ -179,6 +182,13 @@
           <label for="leadMessage">Nachricht (optional)</label>
           <textarea id="leadMessage" name="message" placeholder="Was sollten wir wissen? Z. B. Wunschzeiten, Haustiere, Besonderheiten …"></textarea>
         </div>
+        <div class="field">
+          <label class="consent">
+            <input type="checkbox" name="privacy" required data-errmsg="Bitte bestätigen Sie die Datenschutzhinweise.">
+            <span>Ich bin einverstanden, dass meine Angaben zur Bearbeitung meiner Anfrage
+            verarbeitet werden. Details in der <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzerklärung</a>.</span>
+          </label>
+        </div>
         <button type="submit" class="btn btn-primary btn-lg btn-block">Anfrage absenden</button>
         <div class="hint" style="text-align:center; margin-top:0.6rem">Kostenlos &amp; unverbindlich. Ihre Daten nutzen wir nur für den Rückruf.</div>
       </form>
@@ -204,7 +214,7 @@
       </details>
       <details class="faq">
         <summary>Wer kommt zu mir nach Hause?</summary>
-        <p>Immer dieselbe, persönlich geprüfte Studentin bzw. derselbe Student aus Ihrer Nähe.
+        <p>Immer dieselbe, persönlich geprüfte Hilfe aus Ihrer Nähe.
            Jedes Profil prüfen wir mit Foto und Lebenslauf, bevor es losgeht.</p>
       </details>
       <details class="faq">

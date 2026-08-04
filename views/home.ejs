@@ -5,7 +5,7 @@
   <div class="aura aura-2"></div>
   <div class="aura aura-3"></div>
 
-  <span class="hero-eyebrow pop-in">Alltagshilfe &amp; Reinigung — mit geprüften Studierenden</span>
+  <span class="hero-eyebrow pop-in">Alltagshilfe &amp; Reinigung — mit junger, geprüfter Hilfe</span>
 
   <h1>
     <span class="mask-line"><span class="line">Junge Hilfe.</span></span>
@@ -13,7 +13,7 @@
   </h1>
 
   <p class="lead fade-up">
-    CleanTeam bringt handverlesene Studierende zu Menschen mit Pflegegrad und in
+    CleanTeam bringt handverlesene junge Helferinnen und Helfer zu Menschen mit Pflegegrad und in
     Pflege- und Senioreneinrichtungen — diskret, fair bezahlt und von uns persönlich eingeteilt.
   </p>
 
@@ -127,9 +127,9 @@
 <section class="section">
   <div class="container">
     <div class="stats-band">
-      <div class="stat reveal"><div class="num" data-count="<%= jobCount %>"><%= jobCount %></div><div class="label">Aktive Einsätze</div></div>
-      <div class="stat reveal reveal-d1"><div class="num" data-count="<%= studentCount %>"><%= studentCount %></div><div class="label">Geprüfte Studierende</div></div>
-      <div class="stat reveal reveal-d2"><div class="num" data-count="<%= cityCount %>"><%= cityCount %></div><div class="label">Standorte</div></div>
+      <div class="stat reveal"><div class="num" data-count="<%= jobCount %>"><%= jobCount %></div><div class="label"><%= jobCount === 1 ? 'Aktiver Einsatz' : 'Aktive Einsätze' %></div></div>
+      <div class="stat reveal reveal-d1"><div class="num" data-count="<%= studentCount %>"><%= studentCount %></div><div class="label"><%= studentCount === 1 ? 'Geprüfte Hilfe' : 'Geprüfte Helfer' %></div></div>
+      <div class="stat reveal reveal-d2"><div class="num" data-count="<%= cityCount %>"><%= cityCount %></div><div class="label"><%= cityCount === 1 ? 'Standort' : 'Standorte' %></div></div>
     </div>
   </div>
 </section>
@@ -166,7 +166,7 @@
     <div class="grid-3">
       <div class="card card-hover reveal">
         <div class="icon icon-float"><svg class="ico"><use href="#i-shield"/></svg></div>
-        <h3>Nur geprüfte Studierende</h3>
+        <h3>Nur geprüfte junge Hilfe</h3>
         <p>Jede Bewerbung wird mit Foto und Lebenslauf persönlich geprüft. Erst nach Freigabe geht es los — Verlässlichkeit ist bei uns keine Floskel.</p>
       </div>
       <div class="card card-hover reveal reveal-d1">
@@ -198,7 +198,7 @@
       </div>
       <div class="step reveal reveal-d2">
         <h4>Interesse aktivieren</h4>
-        <p>Du siehst alle Einsätze mit Stadt, Vergütung und Umfang — und aktivierst mit einem Klick dein Interesse, z.&nbsp;B. für Koblenz.</p>
+        <p>Du siehst alle Einsätze mit Stadt, Vergütung und Umfang — und aktivierst mit einem Klick dein Interesse für Einsätze in deiner Stadt.</p>
       </div>
       <div class="step reveal reveal-d3">
         <h4>Eingeteilt werden</h4>

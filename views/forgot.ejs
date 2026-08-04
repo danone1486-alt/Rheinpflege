@@ -2,18 +2,39 @@
 
 <div class="auth-shell">
   <div class="auth-card reveal visible">
-    <h1>Passwort vergessen?</h1>
-    <p class="sub">Gib deine E-Mail-Adresse an — wir schicken dir einen Link zum Zurücksetzen.</p>
-    <form action="/forgot" method="post">
-      <div class="field">
-        <label for="email">E-Mail</label>
-        <input type="email" id="email" name="email" required autocomplete="email" autofocus>
+    <% if (sent) { %>
+      <div style="text-align:center">
+        <div class="icon" style="width:52px; height:52px; border-radius:50%; background:var(--success-soft); color:var(--success); display:inline-grid; place-items:center; margin-bottom:1rem">
+          <svg class="ico" style="width:24px; height:24px"><use href="#i-check"/></svg>
+        </div>
+        <h1>E-Mail ist unterwegs.</h1>
+        <p class="sub" style="margin-bottom:1.2rem">
+          Falls ein Konto mit <strong><%= email %></strong> existiert, haben wir dir gerade
+          einen Link zum Zurücksetzen geschickt. Der Link ist <strong>1&nbsp;Stunde</strong> gültig.
+        </p>
+        <p style="font-size:0.88rem; color:var(--text-tertiary); margin-bottom:1.4rem">
+          Keine E-Mail bekommen? Prüfe deinen Spam-Ordner oder fordere in ein paar Minuten einen neuen Link an.
+        </p>
+        <a href="/login" class="btn btn-primary btn-block">Zur Anmeldung</a>
+        <p style="text-align:center; margin-top:1rem; font-size:0.9rem">
+          <a href="/forgot">Neuen Link anfordern</a>
+        </p>
       </div>
-      <button type="submit" class="btn btn-primary btn-block" style="margin-top:0.6rem">Link anfordern</button>
-    </form>
-    <p style="text-align:center; margin-top:1.4rem; font-size:0.9rem; color:var(--text-secondary)">
-      Doch wieder eingefallen? <a href="/login">Zur Anmeldung</a>
-    </p>
+    <% } else { %>
+      <h1>Passwort vergessen?</h1>
+      <p class="sub">Gib deine E-Mail-Adresse an — wir schicken dir einen Link zum Zurücksetzen.</p>
+      <form action="/forgot" method="post">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div class="field">
+          <label for="email">E-Mail</label>
+          <input type="email" id="email" name="email" required autocomplete="email" autofocus>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" style="margin-top:0.6rem">Link anfordern</button>
+      </form>
+      <p style="text-align:center; margin-top:1.4rem; font-size:0.9rem; color:var(--text-secondary)">
+        Doch wieder eingefallen? <a href="/login">Zur Anmeldung</a>
+      </p>
+    <% } %>
   </div>
 </div>
 

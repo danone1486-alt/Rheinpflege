@@ -2,34 +2,58 @@
 
 <div class="container">
   <div class="page-head">
-    <h1>Aktuelle Einsätze.</h1>
-    <p>Aktiviere dein Interesse — wir teilen dich persönlich ein und melden uns bei dir.</p>
+    <h1>Jobangebote.</h1>
+    <p>Wähle deine Stadt auf der Karte, aktiviere mit einem Klick dein Interesse —
+       alles Weitere übernehmen wir für dich.</p>
   </div>
 
-  <div class="notice reveal visible">
-    <svg class="ico"><use href="#i-pin"/></svg>
-    <span>Aus Diskretionsgründen zeigen wir hier nur die <strong>Stadt</strong> des Einsatzortes.
-    Die genaue Adresse erhältst du, sobald wir dich eingeteilt haben — sichtbar in <a href="/profile">deinem Bereich</a>.</span>
+  <!-- ===== Karte: Städte mit offenen Jobs (wie die Startseiten-Animation, aber echt) ===== -->
+  <div class="demo-window jobs-map-window reveal visible" style="margin-bottom:1.8rem">
+    <div class="demo-bar">
+      <span></span><span></span><span></span>
+      <div class="demo-bar-title">CleanTeam · Jobangebote in deiner Nähe</div>
+    </div>
+    <div class="jobs-map-stage">
+      <div class="map jobs-map">
+        <i class="map-road r1"></i><i class="map-road r2"></i><i class="map-river"></i>
+        <% if (!pins.length) { %>
+          <div class="jobs-map-empty">Aktuell keine offenen Jobs — schau bald wieder vorbei!</div>
+        <% } %>
+        <% for (const pin of pins) { %>
+          <button type="button"
+                  class="map-pin map-pin-btn <%= cityFilter === pin.city ? 'active' : '' %>"
+                  data-city="<%= pin.city %>"
+                  style="left:<%= pin.x %>%; top:<%= pin.y %>%"
+                  aria-pressed="<%= cityFilter === pin.city ? 'true' : 'false' %>">
+            <i class="radar"></i><i class="radar radar2"></i>
+            <svg class="ico"><use href="#i-pin"/></svg>
+            <span><%= pin.city %> · <%= pin.count %></span>
+          </button>
+        <% } %>
+      </div>
+      <p class="jobs-map-hint"><svg class="ico"><use href="#i-pin"/></svg>
+        Tippe auf eine Stadt, um die Jobs dort zu sehen — nochmal tippen zeigt wieder alle.</p>
+    </div>
   </div>
 
-  <div class="filter-bar">
-    <a href="/jobs" class="chip <%= !cityFilter ? 'active' : '' %>">Alle Städte</a>
+  <div class="filter-bar" id="cityChips">
+    <a href="/jobs" class="chip <%= !cityFilter ? 'active' : '' %>" data-city="">Alle Städte</a>
     <% for (const c of cities) { %>
-      <a href="/jobs?city=<%= encodeURIComponent(c) %>" class="chip <%= cityFilter === c ? 'active' : '' %>"><%= c %></a>
+      <a href="/jobs?city=<%= encodeURIComponent(c) %>" class="chip <%= cityFilter === c ? 'active' : '' %>" data-city="<%= c %>"><%= c %></a>
     <% } %>
   </div>
 
   <% if (jobs.length === 0) { %>
     <div class="empty-state">
       <div class="glyph"><svg class="ico"><use href="#i-sparkle"/></svg></div>
-      <p>Aktuell keine offenen Einsätze<%= cityFilter ? ` in ${cityFilter}` : '' %>. Schau bald wieder vorbei!</p>
+      <p>Aktuell keine offenen Jobangebote. Schau bald wieder vorbei!</p>
     </div>
   <% } else { %>
-    <div class="job-grid">
+    <div class="job-grid" id="jobGrid">
       <% for (const job of jobs) {
            const mine = myMap[job.id];
            const free = job.max_students - job.assigned_count; %>
-        <div class="card card-hover job-card reveal">
+        <div class="card card-hover job-card reveal" data-city="<%= job.city %>" <%= cityFilter && cityFilter !== job.city ? 'hidden' : '' %>>
           <div class="top">
             <h3><%= job.title %></h3>
             <div class="pay"><%= job.hourly_pay.toFixed(2).replace('.', ',') %> €<small>/Std.</small></div>
@@ -37,6 +61,7 @@
           <div class="job-meta">
             <span class="tag tag-city"><svg class="ico"><use href="#i-pin"/></svg> <%= job.city %></span>
             <span class="tag"><%= job.category %></span>
+            <% if (job.hours_per_week) { %><span class="tag"><svg class="ico"><use href="#i-clock"/></svg> <%= String(job.hours_per_week).replace('.', ',') %> Std. · <%= job.visit_interval %></span><% } %>
             <% if (job.schedule) { %><span class="tag"><svg class="ico"><use href="#i-cal"/></svg> <%= job.schedule %></span><% } %>
             <% if (free > 0) { %><span class="tag tag-open"><%= free %> <%= free === 1 ? 'Platz' : 'Plätze' %> frei</span><% } %>
           </div>
@@ -45,11 +70,12 @@
             <p class="desc" style="font-size:0.84rem"><strong style="color:var(--text)">Voraussetzungen:</strong> <%= job.requirements %></p>
           <% } %>
           <% if (mine === 'assigned') { %>
-            <span class="badge-status badge-assigned"><svg class="ico"><use href="#i-check"/></svg> Du bist eingeteilt — Details in deinem Bereich</span>
+            <span class="badge-status badge-assigned"><svg class="ico"><use href="#i-check"/></svg> Du bist eingeteilt — Details in deinem Profil</span>
           <% } else if (mine === 'interested') { %>
             <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap">
               <span class="badge-status badge-interested">Interesse aktiviert</span>
-              <form action="/jobs/<%= job.id %>/withdraw" method="post">
+              <form action="/jobs/<%= job.id %>/withdraw" method="post" data-confirm="Interesse an diesem Jobangebot wirklich zurückziehen?">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
                 <button type="submit" class="btn btn-quiet btn-sm">Zurückziehen</button>
               </form>
             </div>
@@ -57,13 +83,26 @@
             <span class="badge-status badge-rejected">Team komplett</span>
           <% } else { %>
             <form action="/jobs/<%= job.id %>/interest" method="post">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
               <button type="submit" class="btn btn-primary btn-sm">Interesse aktivieren</button>
             </form>
           <% } %>
         </div>
       <% } %>
     </div>
+    <div class="empty-state" id="cityEmpty" hidden>
+      <div class="glyph"><svg class="ico"><use href="#i-pin"/></svg></div>
+      <p>In dieser Stadt ist gerade nichts frei — tippe auf „Alle Städte".</p>
+    </div>
   <% } %>
+
+  <div class="notice reveal visible" style="margin:2rem 0 3rem">
+    <svg class="ico"><use href="#i-shield"/></svg>
+    <span>Aus Diskretionsgründen zeigen wir nur die <strong>Stadt</strong>.
+    Die genaue Adresse bekommst du mit deiner Einteilung — sichtbar in <a href="/profile">deinem Profil</a>.
+    Du aktivierst nur dein Interesse, <strong>alles Weitere übernehmen wir</strong>.</span>
+  </div>
 </div>
 
+<script src="/js/jobs.js" defer></script>
 <%- include('partials/footer') %>

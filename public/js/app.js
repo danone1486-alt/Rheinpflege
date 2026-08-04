@@ -72,6 +72,84 @@
   });
 })();
 
+// ===== Formular-Validierung: eigene Meldungen statt der Browser-Blase =====
+(() => {
+  const msgFor = el => {
+    const v = el.validity;
+    if (v.valueMissing) {
+      if (el.tagName === 'SELECT') return 'Bitte eine Option wählen.';
+      if (el.type === 'file') return 'Bitte eine Datei auswählen.';
+      return 'Bitte dieses Feld ausfüllen.';
+    }
+    if (v.typeMismatch && el.type === 'email') return 'Bitte eine gültige E-Mail-Adresse eingeben.';
+    if (v.tooShort) return `Bitte mindestens ${el.minLength} Zeichen eingeben.`;
+    if (v.rangeUnderflow) return `Bitte einen Wert ab ${el.min} eingeben.`;
+    if (v.rangeOverflow) return `Bitte einen Wert bis ${el.max} eingeben.`;
+    if (v.patternMismatch) return el.dataset.errmsg || 'Bitte das erwartete Format verwenden.';
+    if (v.badInput) return 'Bitte eine gültige Zahl eingeben.';
+    return el.dataset.errmsg || 'Bitte die Eingabe prüfen.';
+  };
+
+  const show = el => {
+    // Datei-Inputs & Checkboxen: Meldung ans umgebende Feld hängen (Input ist unsichtbar)
+    const field = el.closest('.field') || el.parentElement;
+    if (!field) return;
+    el.classList.add('invalid');
+    el.closest('.file-drop')?.classList.add('invalid-drop');
+    let msg = field.querySelector('.field-msg');
+    if (!msg) {
+      msg = document.createElement('div');
+      msg.className = 'field-msg';
+      field.appendChild(msg);
+    }
+    msg.textContent = msgFor(el);
+    el.setAttribute('aria-invalid', 'true');
+  };
+
+  const clear = el => {
+    el.classList.remove('invalid');
+    el.removeAttribute('aria-invalid');
+    el.closest('.file-drop')?.classList.remove('invalid-drop');
+    const field = el.closest('.field') || el.parentElement;
+    field?.querySelector('.field-msg')?.remove();
+  };
+
+  // Native Blase unterdrücken, eigene Meldung anzeigen
+  document.addEventListener('invalid', e => {
+    e.preventDefault();
+    show(e.target);
+    const form = e.target.form;
+    if (form && form.querySelector(':invalid') === e.target) {
+      e.target.focus();
+      e.target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  }, true);
+
+  // Meldung entfernen, sobald die Eingabe gültig ist
+  const revalidate = e => {
+    const el = e.target;
+    if (!el.matches?.('input, select, textarea')) return;
+    if (el.classList.contains('invalid') && el.checkValidity()) clear(el);
+  };
+  document.addEventListener('input', revalidate, true);
+  document.addEventListener('change', revalidate, true);
+})();
+
+// ===== Passwort anzeigen/verbergen (Auge-Button) =====
+(() => {
+  document.querySelectorAll('.pw-toggle').forEach(btn => {
+    const input = btn.closest('.pw-wrap')?.querySelector('input');
+    if (!input) return;
+    btn.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.classList.toggle('showing', show);
+      btn.setAttribute('aria-label', show ? 'Passwort verbergen' : 'Passwort anzeigen');
+      input.focus();
+    });
+  });
+})();
+
 // ===== Bestätigungsdialoge (data-confirm auf Formularen) =====
 (() => {
   document.querySelectorAll('form[data-confirm]').forEach(form => {

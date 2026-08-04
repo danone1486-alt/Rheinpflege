@@ -45,6 +45,7 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip; /* dekorative Absolut-Elemente (Auren etc.) nie H-Scroll erzeugen lassen */
 }
 
 main { flex: 1; }
@@ -254,6 +255,7 @@ button { font-family: inherit; }
 
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4rem; }
+.grid-3 > *, .grid-2 > * { min-width: 0; }
 
 .card {
   background: var(--bg-elevated);
@@ -393,6 +395,35 @@ button { font-family: inherit; }
 }
 .field textarea { resize: vertical; min-height: 90px; }
 
+/* Validierungs-Fehler: eigene Inline-Meldung statt der Browser-Blase (siehe app.js) */
+.field input.invalid, .field select.invalid, .field textarea.invalid {
+  border-color: var(--danger);
+  background-color: var(--bg-elevated);
+}
+.field input.invalid:focus, .field select.invalid:focus, .field textarea.invalid:focus {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 4px rgba(215, 0, 21, 0.1);
+}
+.field-msg {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--danger);
+  margin-top: 0.4rem;
+  animation: field-msg-in 0.3s var(--ease);
+}
+.field-msg::before {
+  content: "";
+  width: 14px; height: 14px;
+  flex-shrink: 0;
+  background-color: var(--danger);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' y1='8' x2='12' y2='12'/%3E%3Cline x1='12' y1='16' x2='12.01' y2='16'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' y1='8' x2='12' y2='12'/%3E%3Cline x1='12' y1='16' x2='12.01' y2='16'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+@keyframes field-msg-in { from { opacity: 0; transform: translateY(-4px); } }
+
 /* Dropdowns: eigener Chevron statt Browser-Pfeil */
 .field select {
   appearance: none;
@@ -517,7 +548,7 @@ input, select, textarea { accent-color: var(--accent); }
 .chip:hover { background: #ebebee; color: var(--text); }
 .chip.active { background: var(--text); color: #fff; }
 
-.job-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.3rem; padding-bottom: 4rem; }
+.job-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 1.3rem; padding-bottom: 4rem; }
 
 .job-card { display: flex; flex-direction: column; gap: 0.9rem; }
 .job-card .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.8rem; }
@@ -643,7 +674,7 @@ table.clean tbody tr:hover { background: var(--bg-subtle); }
 .pool h3 .count { font-size: 0.75rem; background: var(--bg-subtle); padding: 0.15rem 0.6rem; border-radius: var(--radius-pill); color: var(--text-secondary); }
 .pool .group-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-tertiary); margin: 0.9rem 0 0.45rem; }
 
-.board-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.2rem; }
+.board-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 1.2rem; }
 
 .job-col {
   background: var(--bg-elevated);
@@ -764,10 +795,18 @@ table.clean tbody tr:hover { background: var(--bg-subtle); }
 }
 @media (max-width: 640px) {
   body { font-size: 16px; }
-  .nav-links { gap: 1rem; }
+  .nav-links { gap: 0.8rem; }
   .nav-links .hide-mobile { display: none; }
   .stats-band { grid-template-columns: 1fr; gap: 2rem; }
   .field-row { grid-template-columns: 1fr; }
+}
+
+/* Sehr schmale Screens: nur das Logo-Zeichen, Links kompakter, Buttons dürfen umbrechen */
+@media (max-width: 480px) {
+  .nav-brand .brand-name { display: none; }
+  .nav-links { gap: 0.7rem; font-size: 0.82rem; }
+  .nav-links .btn-sm { padding: 0.45rem 0.85rem; }
+  .card .btn { white-space: normal; text-align: center; }
 }
 
 /* ============================================================
@@ -1328,6 +1367,7 @@ table.clean tbody tr:hover { background: var(--bg-subtle); }
 /* ===== Budget-Rechner ===== */
 .calc { max-width: 880px; margin-inline: auto; padding: 2.2rem; }
 .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: start; }
+.calc-grid > * { min-width: 0; } /* Grid-Kinder dürfen unter Inhaltsbreite schrumpfen (schmale Screens) */
 
 .calc-result {
   background: linear-gradient(150deg, var(--accent-soft), rgba(94, 92, 230, 0.08));
@@ -1423,3 +1463,92 @@ table.clean tbody tr:hover { background: var(--bg-subtle); }
   border-radius: 99px;
 }
 ::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.3); }
+
+/* ============================================================
+   Feinschliff 2: Passwort-Auge, Einwilligung, Board-Button, Rechner-Text
+   ============================================================ */
+
+/* Passwort anzeigen/verbergen */
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 2.9rem; }
+.pw-toggle {
+  position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%);
+  width: 34px; height: 34px;
+  border: none; background: none; cursor: pointer;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  color: var(--text-tertiary);
+  transition: color 0.2s var(--ease), background 0.2s var(--ease);
+}
+.pw-toggle:hover { color: var(--text); background: var(--bg-subtle); }
+.pw-toggle .ico { width: 17px; height: 17px; }
+.pw-toggle .icon-hide { display: none; }
+.pw-toggle.showing .icon-show { display: none; }
+.pw-toggle.showing .icon-hide { display: block; }
+
+/* Einwilligungs-Checkbox (Datenschutz) */
+.consent {
+  display: flex; gap: 0.6rem; align-items: flex-start;
+  font-size: 0.82rem; color: var(--text-secondary);
+  line-height: 1.5; font-weight: 400; cursor: pointer;
+}
+.consent input { width: 16px; height: 16px; margin-top: 0.15rem; flex-shrink: 0; cursor: pointer; }
+
+/* Upload-Feld im Fehlerzustand */
+.file-drop.invalid-drop { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+.file-drop.invalid-drop::before { background-color: var(--danger); }
+
+/* Board: Einteilen-Button im Chip */
+.student-chip .chip-assign { margin-left: auto; flex-shrink: 0; padding: 0.32rem 0.75rem; font-size: 0.76rem; }
+
+/* Rechner: Text statt Zahl (ohne Pflegegrad) */
+.calc-hours.is-text { font-size: clamp(1.8rem, 4vw, 2.4rem); padding: 0.55rem 0; }
+.calc-hours.is-text small { display: none; }
+
+/* ============================================================
+   Jobangebote: echte Karten-Auswahl im Stil der Startseiten-Demo
+   ============================================================ */
+.jobs-map-window { max-width: none; animation: none; }
+.jobs-map-stage { padding: 16px; }
+.jobs-map { min-height: 320px; }
+.jobs-map-hint {
+  display: flex; gap: 0.45rem; align-items: center;
+  font-size: 0.84rem; color: var(--text-tertiary);
+  margin-top: 0.75rem;
+}
+.jobs-map-hint .ico { width: 0.95em; height: 0.95em; }
+.jobs-map-empty {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  color: var(--text-tertiary); font-size: 0.92rem;
+  text-align: center; padding: 1rem;
+}
+
+/* Pins als echte Buttons */
+.map-pin-btn {
+  background: none; border: none; cursor: pointer;
+  font-family: inherit; padding: 0.35rem;
+  color: var(--text-secondary);
+  transition: transform 0.3s var(--ease-spring), color 0.25s var(--ease);
+  z-index: 1;
+}
+.map-pin-btn .ico { width: 24px; height: 24px; stroke-width: 2.2; }
+.map-pin-btn span {
+  font-size: 0.76rem; font-weight: 650;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--text);
+  padding: 3px 10px; border-radius: 99px;
+  box-shadow: var(--shadow-sm);
+  transition: background 0.25s var(--ease), color 0.25s var(--ease);
+}
+.map-pin-btn:hover { transform: translate(-50%, -100%) scale(1.12); z-index: 3; color: var(--accent); }
+.map-pin-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 10px; }
+.map-pin-btn.active { color: var(--accent); z-index: 2; }
+.map-pin-btn.active span { background: var(--accent); color: #fff; box-shadow: 0 4px 14px rgba(0, 113, 227, 0.35); }
+.map-pin-btn .radar { display: none; top: 4px; }
+.map-pin-btn.active .radar { display: block; }
+
+@media (max-width: 640px) {
+  .jobs-map { min-height: 250px; }
+  .map-pin-btn .ico { width: 20px; height: 20px; }
+}
