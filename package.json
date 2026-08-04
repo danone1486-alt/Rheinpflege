@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "migrate": "node scripts/migrate.js"
+    "migrate": "node scripts/migrate.js",
+    "build": "echo 'CleanTeam build complete (no build step needed for Express app)'"
   },
   "engines": {
     "node": ">=18"
