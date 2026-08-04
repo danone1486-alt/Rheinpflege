@@ -1674,3 +1674,126 @@ table.clean tbody tr:hover { background: var(--bg-subtle); }
 @media (prefers-reduced-motion: reduce) {
   .modal-overlay, .modal-card { animation: none; }
 }
+
+/* ============================================================
+   Matching-Banner (Hero): Hilfesuchende ⟷ CleanTeam ⟷ Junge Hilfe
+   Minimal & präzise: zarte Farbflächen, Haarlinien, Typografie.
+   ============================================================ */
+.match-viz {
+  max-width: 940px;
+  margin: 3.2rem auto 0;
+  display: grid;
+  grid-template-columns: 1fr minmax(56px, 120px) auto minmax(56px, 120px) 1fr;
+  align-items: start;
+  text-align: center;
+}
+
+/* Seiten: ruhige, flächige Kreise — kein Glanz, kein Kasten */
+.mv-side {
+  display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
+  color: var(--text);
+  padding: 0.5rem;
+}
+.mv-side b { font-size: 1.14rem; font-weight: 700; letter-spacing: -0.02em; margin-top: 0.7rem; }
+.mv-sub { font-size: 0.85rem; color: var(--text-tertiary); line-height: 1.55; }
+.mv-cta {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  font-size: 0.88rem; font-weight: 600; color: var(--accent);
+  margin-top: 0.4rem;
+}
+.mv-arrow { transition: transform 0.3s var(--ease); display: inline-block; }
+.mv-side:hover .mv-arrow { transform: translateX(4px); }
+
+/* Icons pur — ohne Rahmen, ohne Fläche */
+.mv-orb {
+  position: relative;
+  width: 92px; height: 92px;
+  display: grid; place-items: center;
+  transition: transform 0.35s var(--ease);
+}
+.mv-side:hover .mv-orb { transform: translateY(-4px); }
+.mv-orb .ico { width: 46px; height: 46px; stroke-width: 1.4; }
+
+.mv-orb-care .ico { stroke: #e0446f; }
+.mv-orb-youth .ico { stroke: var(--accent); }
+
+/* Mitte: Marken-Zeichen, ruhig gesetzt */
+.mv-center { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.5rem 0.8rem 0; position: relative; }
+.mv-center b { font-size: 0.98rem; font-weight: 700; letter-spacing: -0.02em; margin-top: 0.7rem; }
+.mv-hub { position: relative; width: 92px; height: 92px; display: grid; place-items: center; }
+.mv-mark {
+  width: 64px; height: 64px; border-radius: 20px;
+  background: linear-gradient(135deg, #0a84ff, #0071e3 60%, #005bb8);
+  display: grid; place-items: center;
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(0, 113, 227, 0.28);
+}
+.mv-mark .ico { width: 27px; height: 27px; stroke-width: 2.1; }
+.mv-ring {
+  position: absolute; inset: 14px;
+  border-radius: 26px;
+  border: 1px solid rgba(0, 113, 227, 0.35);
+  animation: mv-ring 3.6s var(--ease) infinite;
+}
+@keyframes mv-ring {
+  0%   { transform: scale(0.9); opacity: 0; }
+  35%  { opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+.mv-match {
+  position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  font-size: 0.7rem; font-weight: 700;
+  background: var(--success-soft); color: var(--success);
+  padding: 0.22rem 0.7rem; border-radius: var(--radius-pill);
+  opacity: 0;
+  animation: mv-match 6.4s var(--ease-spring) infinite;
+  white-space: nowrap;
+}
+.mv-match .ico { width: 0.85em; height: 0.85em; stroke-width: 3; }
+@keyframes mv-match {
+  0%, 55%  { opacity: 0; transform: translateX(-50%) scale(0.85); }
+  62%, 88% { opacity: 1; transform: translateX(-50%) scale(1); }
+  95%, 100%{ opacity: 0; transform: translateX(-50%) scale(0.85); }
+}
+
+/* Verbindungen: Haarlinien mit einem stillen Puls Richtung Mitte */
+.mv-connector {
+  position: relative;
+  height: 1px;
+  margin-top: 46px; /* Mitte der Kreise */
+  background: linear-gradient(90deg, transparent, var(--border-strong));
+}
+.mv-conn-right { background: linear-gradient(270deg, transparent, var(--border-strong)); }
+.mv-dot {
+  position: absolute; top: 50%; margin-top: -2.5px;
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+}
+.mv-conn-left .mv-dot  { animation: mv-flow-r 4.2s ease-in-out infinite; }
+.mv-conn-right .mv-dot { animation: mv-flow-l 4.2s ease-in-out infinite; }
+.mv-dot-2 { animation-delay: -2.1s !important; }
+@keyframes mv-flow-r { 0% { left: 6%; opacity: 0; } 20% { opacity: 0.9; } 80% { opacity: 0.9; } 100% { left: 94%; opacity: 0; } }
+@keyframes mv-flow-l { 0% { right: 6%; opacity: 0; } 20% { opacity: 0.9; } 80% { opacity: 0.9; } 100% { right: 94%; opacity: 0; } }
+
+@media (max-width: 860px) {
+  .match-viz { grid-template-columns: 1fr; max-width: 400px; margin-top: 2.4rem; }
+  .mv-connector {
+    width: 1px; height: 40px;
+    margin: 0.3rem auto;
+    background: linear-gradient(180deg, transparent, var(--border-strong));
+  }
+  .mv-conn-right { background: linear-gradient(0deg, transparent, var(--border-strong)); }
+  .mv-dot { left: 50% !important; right: auto !important; margin-left: -2.5px; }
+  .mv-conn-left .mv-dot  { animation: mv-flow-d 4.2s ease-in-out infinite; }
+  .mv-conn-right .mv-dot { animation: mv-flow-u 4.2s ease-in-out infinite; }
+}
+@keyframes mv-flow-d { 0% { top: 6%; opacity: 0; } 20% { opacity: 0.9; } 80% { opacity: 0.9; } 100% { top: 94%; opacity: 0; } }
+@keyframes mv-flow-u { 0% { top: 94%; opacity: 0; } 20% { opacity: 0.9; } 80% { opacity: 0.9; } 100% { top: 6%; opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-ring, .mv-dot, .mv-match { animation: none; }
+  .mv-ring, .mv-dot { display: none; }
+  .mv-match { opacity: 1; }
+}

@@ -25,6 +25,24 @@
   window.addEventListener('hashchange', activateFromHash);
 })();
 
+// ===== Kunden-Auswahl im Einsatz-Formular: Stadt & Adresse sofort übernehmen =====
+(() => {
+  const select = document.getElementById('jobCustomer');
+  if (!select) return;
+  select.addEventListener('change', () => {
+    const opt = select.selectedOptions[0];
+    if (!opt || !opt.value) return; // „Ohne Kundenzuordnung" — nichts überschreiben
+    const city = document.getElementById('city');
+    const address = document.getElementById('address');
+    const title = document.getElementById('title');
+    if (city && opt.dataset.city) city.value = opt.dataset.city;
+    if (address) address.value = opt.dataset.address || '';
+    if (title && !title.value.trim() && opt.dataset.name) {
+      title.value = 'Alltagshilfe ' + opt.dataset.name;
+    }
+  });
+})();
+
 // ===== „+ Einsatz" beim Kunden: Formular vorbefüllen und Tab öffnen =====
 (() => {
   document.querySelectorAll('[data-newjob-customer]').forEach(btn => {

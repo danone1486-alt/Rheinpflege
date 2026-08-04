@@ -280,9 +280,10 @@
           <select id="jobCustomer" name="customer_id">
             <option value="">Ohne Kundenzuordnung</option>
             <% for (const c of customers.filter(c => c.active)) { %>
-              <option value="<%= c.id %>"><%= c.name %> (<%= c.city %>)</option>
+              <option value="<%= c.id %>" data-city="<%= c.city %>" data-address="<%= c.address %>" data-name="<%= c.name %>"><%= c.name %> (<%= c.city %>)</option>
             <% } %>
           </select>
+          <div class="hint">Bei Auswahl werden Stadt und Adresse des Kunden automatisch übernommen.</div>
         </div>
         <div class="field">
           <label for="geo">Standort suchen (genaue Adresse — bleibt intern)</label>
@@ -351,7 +352,9 @@
         <div class="field-row">
           <div class="field">
             <label for="hourly_pay">Vergütung (€/Std.)</label>
-            <input type="number" id="hourly_pay" name="hourly_pay" step="0.5" min="12.82" max="60" value="15">
+            <input type="text" id="hourly_pay" name="hourly_pay" inputmode="decimal" value="15,00"
+                   pattern="[0-9]{1,3}([,\.][0-9]{1,2})?" data-errmsg="Bitte einen Betrag wie 16,50 eingeben.">
+            <div class="hint">Frei wählbar, mit Komma — z. B. 16,50</div>
           </div>
           <div class="field">
             <label for="max_students">Teamgröße (max.)</label>

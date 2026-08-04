@@ -1143,7 +1143,7 @@ app.post('/admin/jobs', requireAdmin, async (req, res) => {
     address: String(address || '').trim(),
     lat: parseFloat(lat) || null,
     lng: parseFloat(lng) || null,
-    hourly_pay: Math.min(Math.max(parseFloat(hourly_pay) || 15, 12.82), 60),
+    hourly_pay: Math.min(Math.max(parseFloat(String(hourly_pay || '').replace(',', '.')) || 15, 12.82), 60),
     schedule: String(schedule || '').trim(),
     max_students: Math.min(Math.max(parseInt(max_students, 10) || 3, 1), 20),
     requirements: String(requirements || '').trim(),
