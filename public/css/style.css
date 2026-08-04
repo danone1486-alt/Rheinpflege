@@ -1715,13 +1715,15 @@ table.clean tbody tr:hover { background: var(--bg-subtle); }
 
 /* Eigene Zeichnung: zwei gespiegelte Formen — getragen werden ↔ tragen */
 .mv-glyph {
-  width: 58px; height: 58px;
+  width: 60px; height: 60px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.8;
   stroke-linecap: round;
   overflow: visible;
 }
+.mv-glyph .mv-head { fill: currentColor; stroke: none; }   /* Kopf als ruhige Fläche */
+.mv-glyph .mv-soft { opacity: 0.4; }                        /* begleitendes Element tritt zurück */
 .mv-orb-care  { color: #e0446f; }
 .mv-orb-youth { color: var(--accent); }
 

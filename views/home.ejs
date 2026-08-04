@@ -16,8 +16,12 @@
   <div class="match-viz fade-up">
     <a href="/hilfe" class="mv-side">
       <span class="mv-orb mv-orb-care" aria-hidden="true">
-        <%# Eigene Zeichnung: Figur, die getragen wird — Kopf über offener Schale %>
-        <svg viewBox="0 0 48 48" class="mv-glyph"><circle cx="24" cy="15" r="7"/><path d="M9 27a15 15 0 0 0 30 0"/></svg>
+        <%# Eigene Zeichnung: eine Person, von unten getragen %>
+        <svg viewBox="0 0 48 48" class="mv-glyph">
+          <circle class="mv-head" cx="24" cy="14" r="5.5"/>
+          <path d="M15 32a9 9 0 0 1 18 0"/>
+          <path class="mv-soft" d="M6 35a26 26 0 0 0 36 0"/>
+        </svg>
       </span>
       <b>Hilfesuchende</b>
       <span class="mv-sub">Haushalt · Einkauf · Gesellschaft<br>mit Pflegegrad meist ohne Eigenanteil</span>
@@ -44,8 +48,15 @@
 
     <a href="/register" class="mv-side">
       <span class="mv-orb mv-orb-youth" aria-hidden="true">
-        <%# Spiegelbild: Figur, die trägt — Kopf über aufstrebendem Bogen %>
-        <svg viewBox="0 0 48 48" class="mv-glyph"><circle cx="24" cy="15" r="7"/><path d="M9 41a15 15 0 0 1 30 0"/></svg>
+        <%# Gegenstück: zwei Helfende, die vordere Figur führt %>
+        <svg viewBox="0 0 48 48" class="mv-glyph">
+          <g transform="translate(0 3)">
+            <circle class="mv-soft" cx="32" cy="17" r="4.5"/>
+            <path class="mv-soft" d="M29 34a9 9 0 0 1 12-4.5"/>
+            <circle class="mv-head" cx="20" cy="14" r="5.5"/>
+            <path d="M11 32a9 9 0 0 1 18 0"/>
+          </g>
+        </svg>
       </span>
       <b>Junge Hilfe</b>
       <span class="mv-sub">Geprüfte Helfer:innen aus deiner Stadt<br>fair bezahlt · flexible Zeiten</span>
