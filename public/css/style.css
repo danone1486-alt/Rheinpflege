@@ -1552,3 +1552,125 @@ table.clean tbody tr:hover { background: var(--bg-subtle); }
   .jobs-map { min-height: 250px; }
   .map-pin-btn .ico { width: 20px; height: 20px; }
 }
+
+/* Vermittlungs-Board: Karte etwas kompakter, Pin als Drop-Ziel */
+.board-map { min-height: 240px; }
+.map-pin-btn.drop-target { color: var(--accent); transform: translate(-50%, -100%) scale(1.18); z-index: 4; }
+.map-pin-btn.drop-target span { background: var(--accent); color: #fff; }
+
+/* ============================================================
+   Echte interaktive Karte (Leaflet) — Jobangebote & Vermittlung
+   ============================================================ */
+.city-map-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  padding: 0.6rem 0.6rem 0;
+  overflow: hidden;
+}
+.city-map-card .jobs-map-hint { padding: 0.65rem 0.6rem 0.75rem; margin-top: 0; }
+.city-map {
+  height: 420px;
+  border-radius: calc(var(--radius) - 6px);
+  overflow: hidden;
+  z-index: 0; /* unter der Sticky-Nav bleiben */
+}
+.city-map-sm { height: 300px; }
+
+/* Leaflet an das Design anpassen */
+.leaflet-container { font-family: var(--font); background: #eef2f5; }
+.leaflet-control-zoom { border: none !important; box-shadow: var(--shadow-md) !important; border-radius: 12px !important; overflow: hidden; }
+.leaflet-control-zoom a {
+  width: 34px !important; height: 34px !important; line-height: 34px !important;
+  color: var(--text) !important; background: rgba(255, 255, 255, 0.95) !important;
+  border-bottom: 1px solid var(--border) !important; font-weight: 500;
+}
+.leaflet-control-zoom a:last-child { border-bottom: none !important; }
+.leaflet-control-zoom a:hover { background: var(--bg-subtle) !important; color: var(--accent) !important; }
+.leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.75) !important;
+  font-size: 0.62rem !important;
+  color: var(--text-tertiary) !important;
+  border-radius: 8px 0 0 0;
+}
+.leaflet-control-attribution a { color: var(--text-secondary) !important; }
+
+/* Stadt-Pins auf der echten Karte */
+.cm-marker { background: none !important; border: none !important; }
+.cm-pin {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  cursor: pointer;
+  transition: transform 0.25s var(--ease-spring);
+  width: max-content;
+}
+.cm-pin:hover { transform: translate(-50%, -100%) scale(1.1); z-index: 5; }
+.cm-ico {
+  width: 28px; height: 28px;
+  fill: #fff; stroke: var(--accent); stroke-width: 2;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.18));
+}
+.cm-label {
+  font-size: 0.78rem; font-weight: 650;
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--text);
+  padding: 3px 11px; border-radius: 99px;
+  box-shadow: var(--shadow-sm);
+  white-space: nowrap;
+  transition: background 0.25s var(--ease), color 0.25s var(--ease);
+}
+.cm-pin.cm-active .cm-ico { fill: var(--accent); stroke: #fff; }
+.cm-pin.cm-active .cm-label { background: var(--accent); color: #fff; box-shadow: 0 4px 14px rgba(0, 113, 227, 0.4); }
+.cm-pin.cm-active::before {
+  content: "";
+  position: absolute; top: 2px; left: 50%;
+  width: 22px; height: 22px;
+  margin-left: -11px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 113, 227, 0.55);
+  animation: radar 2.4s ease-out infinite;
+  pointer-events: none;
+}
+.cm-pin.cm-drop { transform: translate(-50%, -100%) scale(1.2); z-index: 6; }
+.cm-pin.cm-drop .cm-label { background: var(--accent); color: #fff; }
+
+@media (max-width: 640px) {
+  .city-map { height: 300px; }
+  .city-map-sm { height: 240px; }
+}
+
+/* ============================================================
+   Bestätigungs-Dialog im Seiten-Design (ersetzt window.confirm)
+   ============================================================ */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 400;
+  background: rgba(10, 10, 12, 0.4);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  display: grid; place-items: center;
+  padding: 1.5rem;
+  animation: modal-fade 0.25s var(--ease);
+}
+.modal-card {
+  width: min(430px, 100%);
+  background: var(--bg-elevated);
+  border-radius: 22px;
+  box-shadow: var(--shadow-lg);
+  padding: 1.8rem;
+  animation: modal-pop 0.35s var(--ease-spring);
+}
+.modal-card h3 {
+  font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em;
+  margin-bottom: 0.5rem;
+  display: flex; align-items: center; gap: 0.55rem;
+}
+.modal-card h3 .ico { width: 20px; height: 20px; color: var(--warning); }
+.modal-card p { color: var(--text-secondary); font-size: 0.94rem; margin-bottom: 1.4rem; }
+.modal-actions { display: flex; gap: 0.7rem; justify-content: flex-end; }
+@keyframes modal-fade { from { opacity: 0; } }
+@keyframes modal-pop { from { opacity: 0; transform: scale(0.92) translateY(10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay, .modal-card { animation: none; }
+}

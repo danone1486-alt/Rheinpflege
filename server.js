@@ -152,12 +152,16 @@ app.use(helmet({
       styleSrc: ["'self'", 'https://fonts.googleapis.com'],
       styleSrcAttr: ["'unsafe-inline'"],
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-      imgSrc: ["'self'", 'data:'],
+      // Karten-Kacheln (Leaflet): helle CARTO-Basemap + OSM-Fallback
+      imgSrc: ["'self'", 'data:', 'https://*.basemaps.cartocdn.com', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org'],
       scriptSrc: ["'self'"],
       connectSrc: ["'self'"],
     },
   },
 }));
+
+// Leaflet-Assets lokal ausliefern (kein CDN)
+app.use('/vendor/leaflet', express.static(path.join(__dirname, 'node_modules', 'leaflet', 'dist'), { maxAge: IS_PROD ? '30d' : 0 }));
 
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
@@ -654,33 +658,14 @@ app.get('/jobs', requireAuth, requireApproved, async (req, res) => {
 
   const cities = [...new Set(jobs.map(j => j.city))].sort();
 
-  // Karten-Pins: eine Position je Stadt (aus Job-Koordinaten, normalisiert auf die
-  // stilisierte Karte; ohne Koordinaten deterministisch verteilt)
-  const byCity = new Map();
-  for (const j of jobs) {
-    if (!byCity.has(j.city)) byCity.set(j.city, { city: j.city, count: 0, lats: [], lngs: [] });
-    const e = byCity.get(j.city);
-    e.count++;
-    if (j.lat && j.lng) { e.lats.push(j.lat); e.lngs.push(j.lng); }
-  }
-  const cityEntries = [...byCity.values()].sort((a, b) => a.city.localeCompare(b.city));
-  const avg = arr => arr.reduce((s, v) => s + v, 0) / arr.length;
-  const located = cityEntries.filter(e => e.lats.length);
-  const lats = located.map(e => avg(e.lats)), lngs = located.map(e => avg(e.lngs));
-  const [minLat, maxLat] = [Math.min(...lats), Math.max(...lats)];
-  const [minLng, maxLng] = [Math.min(...lngs), Math.max(...lngs)];
-  const FALLBACK_SPOTS = [[32, 42], [62, 30], [48, 66], [22, 66], [74, 56], [40, 24], [68, 78], [18, 32]];
-  let fallbackIdx = 0;
-  const pins = cityEntries.map(e => {
-    let x, y;
-    if (e.lats.length && located.length > 1 && maxLat > minLat && maxLng > minLng) {
-      x = 12 + 76 * ((avg(e.lngs) - minLng) / (maxLng - minLng));
-      y = 16 + 62 * (1 - (avg(e.lats) - minLat) / (maxLat - minLat));
-    } else {
-      [x, y] = FALLBACK_SPOTS[fallbackIdx++ % FALLBACK_SPOTS.length];
-    }
-    return { city: e.city, count: e.count, x: Math.round(x), y: Math.round(y) };
-  });
+  // Karten-Pins: Stadtzentren aus der cities-Tabelle + Anzahl aktiver Jobs je Stadt
+  const cityRows = must(await supabase.from('cities').select('name,lat,lng')
+    .not('lat', 'is', null));
+  const countByCity = {};
+  for (const j of jobs) countByCity[j.city] = (countByCity[j.city] || 0) + 1;
+  const pins = cityRows
+    .filter(c => countByCity[c.name])
+    .map(c => ({ city: c.name, count: countByCity[c.name], lat: c.lat, lng: c.lng }));
 
   const mine = must(await supabase.from('applications')
     .select('job_id,status').eq('student_id', req.session.userId));
@@ -1006,8 +991,22 @@ app.post('/admin/cities', requireAdmin, async (req, res) => {
     req.flash('error', 'Bitte einen Stadtnamen angeben.');
     return res.redirect('/admin#cities');
   }
+  // Stadtzentrum für die Karte geocodieren (best effort — ohne Treffer bleibt es leer)
+  let lat = null, lng = null;
+  try {
+    const url = new URL('https://nominatim.openstreetmap.org/search');
+    url.searchParams.set('q', name);
+    url.searchParams.set('format', 'jsonv2');
+    url.searchParams.set('countrycodes', 'de');
+    url.searchParams.set('limit', '1');
+    const r = await fetch(url, { headers: { 'User-Agent': 'CleanTeam-Platform/1.0 (Stadt-Geocoding)' } });
+    if (r.ok) {
+      const [hit] = await r.json();
+      if (hit) { lat = parseFloat(hit.lat); lng = parseFloat(hit.lon); }
+    }
+  } catch { /* Karte kommt ohne diesen Pin aus */ }
   const { error } = await supabase.from('cities').insert({
-    name, slug: slugify(name), is_university_city: req.body.is_university_city === 'on',
+    name, slug: slugify(name), is_university_city: req.body.is_university_city === 'on', lat, lng,
   });
   req.flash(error ? 'error' : 'success',
     error ? 'Stadt existiert bereits.' : 'Stadt angelegt.');
@@ -1027,13 +1026,15 @@ app.get('/admin/board', requireAdmin, (req, res) => {
 
 app.get('/api/admin/board', requireAdmin, async (req, res) => {
   const jobs = must(await supabase.from('jobs')
-    .select('id,title,city,address,hourly_pay,schedule,category,max_students,active,visit_interval,hours_per_week')
+    .select('id,title,city,address,lat,lng,hourly_pay,schedule,category,max_students,active,visit_interval,hours_per_week')
     .eq('active', true).order('city').order('title'));
   // Nur freigeschaltete, nicht pausierte Angestellte in den Pool
   const apps = must(await supabase.from('applications')
     .select('id,job_id,student_id,status,users!inner(name,city,photo_path,status,paused,weekly_hours,availability,work_days)')
     .eq('users.status', 'approved').eq('users.paused', false));
+  const cityRows = must(await supabase.from('cities').select('name,lat,lng').not('lat', 'is', null));
   res.json({
+    cities: cityRows,
     jobs,
     applications: apps.map(a => ({
       id: a.id, jobId: a.job_id, studentId: a.student_id, status: a.status,

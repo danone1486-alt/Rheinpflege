@@ -30,13 +30,15 @@ create table public.users (
   created_at          timestamptz not null default now()
 );
 
--- cities — aktive Standorte (steuert Stadt-Seiten, Marquee, Auswahllisten)
+-- cities — aktive Standorte (steuert Stadt-Seiten, Marquee, Auswahllisten, Karten)
 create table public.cities (
   id                  bigint generated always as identity primary key,
   name                text not null unique,
   slug                text not null unique,
   active              boolean not null default true,
   is_university_city  boolean not null default false,
+  lat                 double precision,   -- Stadtzentrum (Karte); Geocoding beim Anlegen
+  lng                 double precision,
   created_at          timestamptz not null default now()
 );
 

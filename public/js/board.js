@@ -4,7 +4,9 @@
   const poolBody = document.getElementById('poolBody');
   const poolCount = document.getElementById('poolCount');
   const boardCols = document.getElementById('boardCols');
+  const boardMap = document.getElementById('boardMap');
   let state = { jobs: [], applications: [] };
+  let cityFilter = ''; // gewählte Stadt auf der Karte ('' = alle)
 
   // ===== Hilfen =====
   const el = (tag, cls, text) => {
@@ -120,11 +122,49 @@
     return chip;
   }
 
+  // ===== Karte: echte interaktive Städte-Karte (Leaflet über citymap.js) =====
+  let cityMap = null;
+
+  function initMap() {
+    if (!boardMap || !window.CleanTeamMap || cityMap) return;
+    const counts = {};
+    for (const j of state.jobs) counts[j.city] = (counts[j.city] || 0) + 1;
+    const pins = (state.cities || [])
+      .filter(c => counts[c.name])
+      .map(c => ({ city: c.name, count: counts[c.name], lat: c.lat, lng: c.lng }));
+
+    cityMap = CleanTeamMap(boardMap, pins, {
+      onSelect: city => { cityFilter = city; render(); },
+    });
+
+    // Chip direkt auf einen Stadt-Pin ziehen: teilt dem Einsatz des Chips zu (wenn Stadt passt)
+    cityMap?.eachPin((pin, elem) => {
+      if (!elem) return;
+      elem.addEventListener('dragover', e => { e.preventDefault(); elem.classList.add('cm-drop'); });
+      elem.addEventListener('dragleave', () => elem.classList.remove('cm-drop'));
+      elem.addEventListener('drop', e => {
+        e.preventDefault();
+        elem.classList.remove('cm-drop');
+        let payload;
+        try { payload = JSON.parse(e.dataTransfer.getData('text/plain')); } catch { return; }
+        const job = state.jobs.find(j => j.id === payload.jobId);
+        if (!job) return;
+        if (job.city !== pin.city) {
+          return toast(`Diese Person hat sich für einen Einsatz in ${job.city} gemeldet.`, true);
+        }
+        const app = state.applications.find(a => a.jobId === payload.jobId && a.studentId === payload.studentId);
+        if (app) assign(app);
+      });
+    });
+  }
+
   // ===== Rendering =====
   function render() {
-    // Pool: Interessenten gruppiert nach Einsatz
+    // Pool: Interessenten gruppiert nach Einsatz (gefiltert nach gewählter Stadt)
     poolBody.innerHTML = '';
-    const interested = state.applications.filter(a => a.status === 'interested');
+    const jobCity = id => state.jobs.find(j => j.id === id)?.city;
+    const interested = state.applications.filter(a =>
+      a.status === 'interested' && (!cityFilter || jobCity(a.jobId) === cityFilter));
     poolCount.textContent = interested.length;
 
     if (!interested.length) {
@@ -148,19 +188,22 @@
       }
     }
 
-    // Spalten: ein Einsatz = eine Drop-Zone
+    // Spalten: ein Einsatz = eine Drop-Zone (gefiltert nach gewählter Stadt)
     boardCols.innerHTML = '';
-    if (!state.jobs.length) {
+    const visibleJobs = cityFilter ? state.jobs.filter(j => j.city === cityFilter) : state.jobs;
+    if (!visibleJobs.length) {
       const empty = el('div', 'empty-state');
       empty.style.gridColumn = '1/-1';
       const glyph = el('div', 'glyph');
       glyph.appendChild(ico('folder'));
-      empty.append(glyph, el('p', null, 'Keine aktiven Einsätze. Lege zuerst im Dashboard einen Einsatz an.'));
+      empty.append(glyph, el('p', null, cityFilter
+        ? `Keine aktiven Einsätze in ${cityFilter} — tippe den Pin erneut, um alle zu sehen.`
+        : 'Keine aktiven Einsätze. Lege zuerst im Dashboard einen Einsatz an.'));
       boardCols.appendChild(empty);
       return;
     }
 
-    for (const job of state.jobs) {
+    for (const job of visibleJobs) {
       const assigned = state.applications.filter(a => a.jobId === job.id && a.status === 'assigned');
       const isFull = assigned.length >= job.max_students;
 
@@ -227,6 +270,7 @@
       const r = await fetch('/api/admin/board');
       if (!r.ok) throw new Error();
       state = await r.json();
+      initMap();
       render();
     } catch {
       boardCols.innerHTML = '';

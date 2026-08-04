@@ -150,11 +150,43 @@
   });
 })();
 
-// ===== Bestätigungsdialoge (data-confirm auf Formularen) =====
+// ===== Bestätigungsdialoge im Seiten-Design (data-confirm auf Formularen) =====
 (() => {
+  function uiConfirm(message) {
+    return new Promise(resolve => {
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay';
+      overlay.innerHTML = `
+        <div class="modal-card" role="alertdialog" aria-modal="true" aria-labelledby="modalTitle">
+          <h3 id="modalTitle"><svg class="ico"><use href="#i-alert"/></svg> Bist du sicher?</h3>
+          <p></p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-quiet modal-cancel">Abbrechen</button>
+            <button type="button" class="btn btn-primary modal-ok">Ja, fortfahren</button>
+          </div>
+        </div>`;
+      overlay.querySelector('p').textContent = message;
+      const done = ok => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(ok); };
+      const onKey = e => { if (e.key === 'Escape') done(false); };
+      overlay.addEventListener('click', e => { if (e.target === overlay) done(false); });
+      overlay.querySelector('.modal-cancel').addEventListener('click', () => done(false));
+      overlay.querySelector('.modal-ok').addEventListener('click', () => done(true));
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(overlay);
+      overlay.querySelector('.modal-ok').focus();
+    });
+  }
+  window.uiConfirm = uiConfirm;
+
   document.querySelectorAll('form[data-confirm]').forEach(form => {
     form.addEventListener('submit', e => {
-      if (!window.confirm(form.dataset.confirm)) e.preventDefault();
+      if (form.dataset.confirmed) { delete form.dataset.confirmed; return; }
+      e.preventDefault();
+      uiConfirm(form.dataset.confirm).then(ok => {
+        if (!ok) return;
+        form.dataset.confirmed = '1';
+        form.requestSubmit ? form.requestSubmit() : form.submit();
+      });
     });
   });
 })();

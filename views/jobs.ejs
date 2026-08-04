@@ -7,34 +7,15 @@
        alles Weitere übernehmen wir für dich.</p>
   </div>
 
-  <!-- ===== Karte: Städte mit offenen Jobs (wie die Startseiten-Animation, aber echt) ===== -->
-  <div class="demo-window jobs-map-window reveal visible" style="margin-bottom:1.8rem">
-    <div class="demo-bar">
-      <span></span><span></span><span></span>
-      <div class="demo-bar-title">CleanTeam · Jobangebote in deiner Nähe</div>
-    </div>
-    <div class="jobs-map-stage">
-      <div class="map jobs-map">
-        <i class="map-road r1"></i><i class="map-road r2"></i><i class="map-river"></i>
-        <% if (!pins.length) { %>
-          <div class="jobs-map-empty">Aktuell keine offenen Jobs — schau bald wieder vorbei!</div>
-        <% } %>
-        <% for (const pin of pins) { %>
-          <button type="button"
-                  class="map-pin map-pin-btn <%= cityFilter === pin.city ? 'active' : '' %>"
-                  data-city="<%= pin.city %>"
-                  style="left:<%= pin.x %>%; top:<%= pin.y %>%"
-                  aria-pressed="<%= cityFilter === pin.city ? 'true' : 'false' %>">
-            <i class="radar"></i><i class="radar radar2"></i>
-            <svg class="ico"><use href="#i-pin"/></svg>
-            <span><%= pin.city %> · <%= pin.count %></span>
-          </button>
-        <% } %>
-      </div>
-      <p class="jobs-map-hint"><svg class="ico"><use href="#i-pin"/></svg>
-        Tippe auf eine Stadt, um die Jobs dort zu sehen — nochmal tippen zeigt wieder alle.</p>
-    </div>
+  <!-- ===== Echte interaktive Karte: verschieben, zoomen, Stadt antippen ===== -->
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <div class="city-map-card reveal visible" style="margin-bottom:1.8rem">
+    <div id="cityMap" class="city-map"></div>
+    <p class="jobs-map-hint"><svg class="ico"><use href="#i-pin"/></svg>
+      Tippe auf eine Stadt, um die Jobs dort zu sehen — nochmal tippen zeigt wieder alle.
+      Du kannst die Karte frei verschieben und zoomen.</p>
   </div>
+  <script type="application/json" id="cityPins"><%- JSON.stringify(pins).replace(/</g, '\\u003c') %></script>
 
   <div class="filter-bar" id="cityChips">
     <a href="/jobs" class="chip <%= !cityFilter ? 'active' : '' %>" data-city="">Alle Städte</a>
@@ -104,5 +85,7 @@
   </div>
 </div>
 
+<script src="/vendor/leaflet/leaflet.js" defer></script>
+<script src="/js/citymap.js" defer></script>
 <script src="/js/jobs.js" defer></script>
 <%- include('partials/footer') %>
