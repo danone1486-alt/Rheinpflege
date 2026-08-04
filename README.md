@@ -16,7 +16,9 @@ und teilt per **Drag & Drop** passende Personen den Einsätzen zu.
 
 ## Stack
 
-Node.js (≥18) · Express 5 · better-sqlite3 (WAL) · EJS · reines CSS/JS ohne Build-Schritt.
+Node.js (≥18) · Express 5 · Supabase (PostgreSQL) · EJS · reines CSS/JS ohne Build-Schritt · Vercel-ready.
+
+**Neu:** Sessions laufen jetzt über PostgreSQL (`connect-pg-simple`) statt SQLite — fertig für Vercel-Deployment!
 
 ## Lokal starten
 
@@ -32,10 +34,20 @@ Frischer Start: `data/` und `uploads/` löschen — Schema und Admin-Konto werde
 
 ## Produktion
 
+### Auf Vercel deployen (empfohlen)
+Siehe **[VERCEL_SETUP.md](./VERCEL_SETUP.md)** für Schritt-für-Schritt-Anleitung:
+- Repo mit Vercel verbinden
+- Env-Vars setzen (SESSION_SECRET, SUPABASE_DB_URL, etc.)
+- Session-Tabelle in Supabase anlegen
+- Deploy! 🚀
+
+Technische Details: **[VERCEL_MIGRATION.md](./VERCEL_MIGRATION.md)**
+
+### Alternativ: Self-Hosted
 - `NODE_ENV=production` setzen — ohne `SESSION_SECRET` startet der Server dann bewusst **nicht**.
 - Hinter nginx/Caddy mit TLS betreiben und `TRUST_PROXY=1` setzen (Secure-Cookies).
 - Prozess-Manager verwenden, z. B. `pm2 start server.js --name cleanteam` oder eine systemd-Unit.
-- Backup: die Datei `data/cleaning.db` (plus `uploads/`) regelmäßig sichern.
+- Backup: Supabase-Datenbank regelmäßig sichern (inklusive Session-Tabelle).
 
 ### Eingebaute Sicherheitsmaßnahmen
 
