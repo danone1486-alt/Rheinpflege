@@ -1,7 +1,7 @@
 -- ============================================================
 -- CleanTeam / Rheinpflege — Aktueller DB-Gesamtstand (Supabase)
 -- Projekt: https://uxrfieqeppvxugsivkyq.supabase.co
--- Stand: 2026-08-04 (nach Migration 006)
+-- Stand: 2026-08-04 (nach Migration 010)
 -- ============================================================
 -- Dieses File spiegelt immer den aktuellen Stand der Datenbank wider.
 -- Details zur Pflege: siehe db/README.md
@@ -22,6 +22,7 @@ create table public.users (
   cv_path             text,
   weekly_hours        numeric(4,1) check (weekly_hours > 0 and weekly_hours <= 40),  -- Zeitkontingent Std./Woche (0,5er-Takt)
   availability        text not null default '',   -- Verfügbarkeit (z. B. "vormittags")
+  german_level        text check (german_level in ('A1','A2','B1','B2','C1','C2')),  -- Sprachniveau Deutsch (GER)
   work_days           text[] not null default '{}',  -- Arbeitstage, z. B. {Mo,Mi,Fr}
   paused              boolean not null default false,  -- Selbst-Pause (Urlaub/Auszeit)
   auth_id             uuid unique references auth.users(id) on delete cascade,

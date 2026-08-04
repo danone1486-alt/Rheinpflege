@@ -135,7 +135,7 @@
                   <% if (p.photo_path) { %><a href="/files/photo/<%= p.id %>" target="_blank" rel="noopener" title="Foto in voller Größe öffnen"><img src="/files/photo/<%= p.id %>" alt="Foto von <%= p.name %>" class="avatar"></a>
                   <% } else { %><span class="avatar"><%= p.name.charAt(0).toUpperCase() %></span><% } %>
                 </td>
-                <td><strong><%= p.name %></strong></td>
+                <td><strong><%= p.name %></strong><% if (p.german_level) { %><br><span class="tag tag-lang" title="Deutschkenntnisse: <%= germanLevels[p.german_level] %>">Deutsch <%= p.german_level %></span><% } %></td>
                 <td style="font-size:0.85rem"><%= p.email %><br><span style="color:var(--text-tertiary)"><%= p.phone || '—' %></span></td>
                 <td><%= p.city || '—' %></td>
                 <td style="font-size:0.85rem">
@@ -220,7 +220,7 @@
                   <% if (s.photo_path) { %><a href="/files/photo/<%= s.id %>" target="_blank" rel="noopener" title="Foto in voller Größe öffnen"><img src="/files/photo/<%= s.id %>" alt="Foto von <%= s.name %>" class="avatar"></a>
                   <% } else { %><span class="avatar"><%= s.name.charAt(0).toUpperCase() %></span><% } %>
                 </td>
-                <td><strong><%= s.name %></strong></td>
+                <td><strong><%= s.name %></strong><% if (s.german_level) { %><br><span class="tag tag-lang" title="Deutschkenntnisse: <%= germanLevels[s.german_level] %>">Deutsch <%= s.german_level %></span><% } %></td>
                 <td style="font-size:0.85rem"><%= s.email %><br><span style="color:var(--text-tertiary)"><%= s.phone || '—' %></span></td>
                 <td><%= s.city || '—' %></td>
                 <td style="font-size:0.85rem">

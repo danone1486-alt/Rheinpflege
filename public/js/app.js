@@ -76,6 +76,8 @@
 (() => {
   const msgFor = el => {
     const v = el.validity;
+    // Eine am Feld hinterlegte Meldung hat immer Vorrang
+    if (el.dataset.errmsg) return el.dataset.errmsg;
     if (v.valueMissing) {
       if (el.tagName === 'SELECT') return 'Bitte eine Option wählen.';
       if (el.type === 'file') return 'Bitte eine Datei auswählen.';
@@ -91,7 +93,8 @@
   };
 
   const show = el => {
-    // Datei-Inputs & Checkboxen: Meldung ans umgebende Feld hängen (Input ist unsichtbar)
+    // Datei-Inputs, Checkboxen & Radios: Meldung ans umgebende Feld hängen
+    // (der Input selbst ist optisch versteckt)
     const field = el.closest('.field') || el.parentElement;
     if (!field) return;
     el.classList.add('invalid');

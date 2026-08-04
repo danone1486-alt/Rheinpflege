@@ -1,147 +1,406 @@
 <%- include('partials/header') %>
 
-<section class="hero hero-home">
-  <div class="aura aura-1"></div>
-  <div class="aura aura-2"></div>
-  <div class="aura aura-3"></div>
+<%#
+  Startseite 1:1 nach Design-Vorlage (Alltagshilfe, grüne Farbwelt).
+  Alle Funktionen bleiben: das Beratungsformular postet auf /hilfe
+  (gleiche Validierung, CSRF, n8n). Helfer-Funnel: eigener Abschnitt unten.
+%>
 
-  <span class="hero-eyebrow pop-in">Alltagshilfe &amp; Reinigung — mit junger, geprüfter Hilfe</span>
+<!-- ===== Hero ===== -->
+<section class="hero-split">
+  <div class="hero-split-inner">
+    <div class="hero-copy">
+      <span class="eyebrow pop-in">Alltagshilfe nach §&nbsp;45a SGB&nbsp;XI</span>
+      <h1>
+        <span class="mask-line"><span class="line">Alltagshilfe</span></span>
+        <span class="mask-line"><span class="line line-d2 grad">mit Herz.</span></span>
+      </h1>
+      <p class="lead fade-up">
+        Wir unterstützen Sie im Alltag – zuhause, zuverlässig und mit einem Lächeln.
+        Mit Pflegegrad in der Regel kostenfrei.
+      </p>
 
-  <h1>
-    <span class="mask-line"><span class="line">Junge Hilfe.</span></span>
-    <span class="mask-line"><span class="line line-d2 grad">Persönlich vermittelt.</span></span>
-  </h1>
+      <ul class="check-list fade-up fade-up-d2">
+        <li><svg class="ico"><use href="#i-check"/></svg> Kostenfrei ab Pflegegrad 1</li>
+        <li><svg class="ico"><use href="#i-check"/></svg> Direkte Abrechnung mit der Pflegekasse</li>
+        <li><svg class="ico"><use href="#i-check"/></svg> Feste Betreuungsperson</li>
+        <li><svg class="ico"><use href="#i-check"/></svg> Zuverlässig, freundlich &amp; flexibel</li>
+      </ul>
 
-  <!-- ===== Matching-Banner: Hilfesuchende ⟷ CleanTeam ⟷ Junge Hilfe ===== -->
-  <div class="match-viz fade-up">
-    <a href="/hilfe" class="mv-side">
-      <span class="mv-orb mv-orb-care" aria-hidden="true">
-        <%# Eigene Zeichnung: eine Person, von zwei Bögen umfasst — geborgen %>
-        <svg viewBox="0 0 48 48" class="mv-glyph">
-          <circle class="mv-head" cx="24" cy="16" r="5.5"/>
-          <path d="M15 34a9 9 0 0 1 18 0"/>
-          <path class="mv-soft" d="M7.5 38a17 17 0 0 1 6.2-15.6"/>
-          <path class="mv-soft" d="M40.5 38a17 17 0 0 0-6.2-15.6"/>
-        </svg>
-      </span>
-      <b>Hilfesuchende</b>
-      <span class="mv-sub">Haushalt · Einkauf · Gesellschaft<br>mit Pflegegrad meist ohne Eigenanteil</span>
-      <span class="mv-cta">Hilfe anfragen<span class="mv-arrow">→</span></span>
-    </a>
-
-    <div class="mv-connector mv-conn-left" aria-hidden="true">
-      <i class="mv-dot"></i><i class="mv-dot mv-dot-2"></i>
-    </div>
-
-    <div class="mv-center" aria-hidden="true">
-      <div class="mv-hub">
-        <span class="mv-ring"></span>
-        <span class="mv-mark"><svg class="ico"><use href="#i-sparkle"/></svg></span>
+      <div class="hero-actions hero-actions-left fade-up fade-up-d2">
+        <a href="#kontakt" class="btn btn-primary btn-lg">Jetzt kostenlos beraten lassen <span class="mv-arrow">→</span></a>
+        <% if (contactPhone) { %>
+          <a href="tel:<%= contactPhone.replace(/[^0-9+]/g, '') %>" class="btn btn-white btn-lg">
+            <svg class="ico"><use href="#i-phone"/></svg> <%= contactPhone %>
+          </a>
+        <% } else { %>
+          <a href="#ablauf" class="btn btn-white btn-lg"><svg class="ico"><use href="#i-phone"/></svg> So funktioniert’s</a>
+        <% } %>
       </div>
-      <b>CleanTeam</b>
-      <span class="mv-sub">prüft, vermittelt &amp; kümmert sich</span>
-      <span class="mv-match"><svg class="ico"><use href="#i-check"/></svg> vermittelt</span>
+
+      <p class="hero-trust fade-up fade-up-d3">
+        <svg class="ico"><use href="#i-shield"/></svg>
+        Jede Betreuungsperson wird persönlich geprüft
+      </p>
     </div>
 
-    <div class="mv-connector mv-conn-right" aria-hidden="true">
-      <i class="mv-dot"></i><i class="mv-dot mv-dot-2"></i>
-    </div>
+    <div class="hero-visual fade-up fade-up-d2">
+      <%#
+        Illustration statt Stockfoto. Ein echtes Foto ersetzt einfach den div:
+        <img class="hero-photo" src="/img/hero.jpg" alt="Betreuerin und Seniorin zuhause">
+      %>
+      <div class="hero-art" aria-hidden="true">
+        <svg class="hero-illu" viewBox="0 0 800 630" preserveAspectRatio="xMidYMid slice" role="img">
+          <!-- Wand & Boden -->
+          <rect width="800" height="630" fill="#f6f1e8"/>
+          <circle cx="500" cy="270" r="270" fill="#fbf8f1"/>
+          <rect y="520" width="800" height="110" fill="#eee7d9"/>
+          <ellipse cx="430" cy="533" rx="215" ry="20" fill="#e4dbc8" opacity="0.75"/>
 
-    <a href="/register" class="mv-side">
-      <span class="mv-orb mv-orb-youth" aria-hidden="true">
-        <%# Gegenstück: zwei Helfende, die vordere Figur führt %>
-        <svg viewBox="0 0 48 48" class="mv-glyph">
-          <g transform="translate(0 3)">
-            <circle class="mv-soft" cx="32" cy="17" r="4.5"/>
-            <path class="mv-soft" d="M29 34a9 9 0 0 1 12-4.5"/>
-            <circle class="mv-head" cx="20" cy="14" r="5.5"/>
-            <path d="M11 32a9 9 0 0 1 18 0"/>
+          <!-- Bilderrahmen -->
+          <rect x="112" y="112" width="96" height="74" rx="10" fill="#fdfaf4" stroke="#e2d7c3" stroke-width="3"/>
+          <path d="M128 168l22-24 16 15 14-18 20 27z" fill="#b9d6bc"/>
+          <circle cx="186" cy="132" r="7" fill="#e8c987"/>
+
+          <!-- Regale rechts -->
+          <rect x="628" y="150" width="150" height="10" rx="5" fill="#e0d4be"/>
+          <rect x="628" y="252" width="150" height="10" rx="5" fill="#e0d4be"/>
+          <rect x="694" y="118" width="30" height="32" rx="5" fill="#cf9060"/>
+          <ellipse cx="700" cy="108" rx="9" ry="16" fill="#6fae76" transform="rotate(-24 700 108)"/>
+          <ellipse cx="712" cy="102" rx="9" ry="18" fill="#589c60"/>
+          <ellipse cx="724" cy="109" rx="8" ry="15" fill="#7cb883" transform="rotate(22 724 109)"/>
+          <rect x="648" y="216" width="14" height="36" rx="3" fill="#a9c3a6"/>
+          <rect x="666" y="222" width="14" height="30" rx="3" fill="#d9c9a4"/>
+          <rect x="684" y="212" width="14" height="40" rx="3" fill="#8fb098"/>
+
+          <!-- Große Pflanze links -->
+          <g>
+            <path d="M96 630l14-74h84l14 74z" fill="#d8c7ab"/>
+            <path d="M110 556h84l-3 12h-78z" fill="#c9b695"/>
+            <ellipse cx="152" cy="470" rx="17" ry="62" fill="#5f9d68" transform="rotate(-26 152 470)"/>
+            <ellipse cx="176" cy="452" rx="17" ry="70" fill="#4a8a54"/>
+            <ellipse cx="200" cy="474" rx="16" ry="58" fill="#6fae76" transform="rotate(24 200 474)"/>
+            <ellipse cx="132" cy="500" rx="13" ry="44" fill="#7cb883" transform="rotate(-42 132 500)"/>
+            <ellipse cx="216" cy="502" rx="12" ry="42" fill="#589c60" transform="rotate(40 216 502)"/>
+          </g>
+
+          <!-- Seniorin (sitzend) -->
+          <g>
+            <path d="M247 522v-96c0-46 30-82 86-82s86 36 86 82v96z" fill="#e9dbc6"/>
+            <path d="M301 350h72v36q-36 18-72 0z" fill="#fdfaf4"/>
+            <path d="M247 522v-96c0-30 13-56 36-70l18 22c-16 12-24 30-24 48v96z" fill="#dfcfb5"/>
+            <path d="M419 522v-96c0-30-13-56-36-70l-18 22c16 12 24 30 24 48v96z" fill="#dfcfb5"/>
+            <circle cx="290" cy="262" r="19" fill="#e6e2da"/>
+            <circle cx="333" cy="290" r="47" fill="#e9e5df"/>
+            <circle cx="337" cy="304" r="38" fill="#f2c9a8"/>
+            <path d="M296 282c4-26 30-40 52-34l16 6c-20-4-40 2-50 16-6 8-10 16-10 24z" fill="#e9e5df"/>
+            <path d="M320 306q5 6 10 0" stroke="#8a5a3a" stroke-width="3" stroke-linecap="round" fill="none"/>
+            <path d="M348 306q5 6 10 0" stroke="#8a5a3a" stroke-width="3" stroke-linecap="round" fill="none"/>
+            <path d="M326 324q11 10 24 0" stroke="#b96f4e" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+            <circle cx="312" cy="318" r="6" fill="#eda986" opacity="0.5"/>
+            <circle cx="364" cy="318" r="6" fill="#eda986" opacity="0.5"/>
+          </g>
+
+          <!-- Betreuerin (grünes Polo, Arm um die Schulter) -->
+          <g>
+            <path d="M452 472V308c0-40 26-70 68-70s68 30 68 70v164z" fill="#57a75e"/>
+            <path d="M504 240h34l-17 30z" fill="#fdfaf4"/>
+            <path d="M452 472V308c0-26 11-48 30-60l14 20c-13 10-20 24-20 40v164z" fill="#4c9853"/>
+            <path d="M470 296q-48 26-70 62" stroke="#57a75e" stroke-width="34" stroke-linecap="round" fill="none"/>
+            <circle cx="398" cy="362" r="15" fill="#eab48f"/>
+            <circle cx="519" cy="184" r="45" fill="#5b4232"/>
+            <circle cx="523" cy="202" r="36" fill="#eab48f"/>
+            <path d="M484 190c2-22 20-36 40-34l24 4c-26 0-44 10-52 30z" fill="#5b4232"/>
+            <path d="M556 156q42 22 28 78" stroke="#5b4232" stroke-width="24" stroke-linecap="round" fill="none"/>
+            <path d="M506 204q5 6 10 0" stroke="#7a4a2c" stroke-width="3" stroke-linecap="round" fill="none"/>
+            <path d="M532 204q5 6 10 0" stroke="#7a4a2c" stroke-width="3" stroke-linecap="round" fill="none"/>
+            <path d="M512 222q10 9 22 0" stroke="#b96f4e" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+            <circle cx="500" cy="214" r="5.5" fill="#e79d74" opacity="0.5"/>
+            <circle cx="546" cy="214" r="5.5" fill="#e79d74" opacity="0.5"/>
+            <path d="M519 262v14" stroke="#4c9853" stroke-width="3" stroke-linecap="round"/>
+          </g>
+
+          <!-- Herz-Akzent -->
+          <g>
+            <circle cx="612" cy="120" r="27" fill="#fff"/>
+            <path d="M612 131c-8.5-6.4-13.5-10.9-13.5-16.6a7.9 7.9 0 0 1 13.5-5.5 7.9 7.9 0 0 1 13.5 5.5c0 5.7-5 10.2-13.5 16.6Z" fill="#52a558"/>
           </g>
         </svg>
-      </span>
-      <b>Junge Hilfe</b>
-      <span class="mv-sub">Geprüfte Helfer:innen aus deiner Stadt<br>fair bezahlt · flexible Zeiten</span>
-      <span class="mv-cta">Mitmachen<span class="mv-arrow">→</span></span>
-    </a>
-  </div>
+      </div>
 
-  <div class="hero-actions fade-up fade-up-d2" style="margin-top:2.6rem">
-    <a href="/hilfe" class="btn btn-primary btn-lg">Hilfe anfragen</a>
-    <a href="/register" class="btn btn-ghost btn-lg">Job finden</a>
+      <div class="hero-card">
+        <div class="hero-card-top">
+          <span class="hero-card-icon"><svg class="ico"><use href="#i-heart"/></svg></span>
+          <b>Entlastung im Alltag –<br>wir kümmern uns darum.</b>
+        </div>
+        <div class="hero-card-bottom">
+          <span class="avatar-stack" aria-hidden="true"><i>A</i><i>M</i><i>L</i></span>
+          <span class="hero-card-sub">
+            <% if (studentCount > 0) { %>
+              <%= studentCount %> geprüfte <%= studentCount === 1 ? 'Betreuungsperson' : 'Betreuungspersonen' %><% if (cityCount) { %> in <%= cityCount %> <%= cityCount === 1 ? 'Stadt' : 'Städten' %><% } %>
+            <% } else { %>
+              Persönlich geprüfte Betreuungspersonen
+            <% } %>
+          </span>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
-<!-- ===== Städte-Marquee ===== -->
+<!-- ===== Leistungen ===== -->
+<section class="section" id="leistungen">
+  <div class="container">
+    <span class="section-eyebrow reveal">Unsere Leistungen</span>
+    <h2 class="section-title reveal">Wir helfen Ihnen, wo Sie uns brauchen</h2>
+    <div class="service-grid">
+      <div class="card service-card reveal">
+        <div class="icon"><svg class="ico"><use href="#i-home"/></svg></div>
+        <h3>Haushaltshilfe</h3>
+        <ul class="check-list check-list-sm">
+          <li><svg class="ico"><use href="#i-check"/></svg> Reinigung der Wohnung</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Wäsche waschen &amp; Bügeln</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Betten beziehen</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Fenster putzen</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Und vieles mehr</li>
+        </ul>
+      </div>
+      <div class="card service-card reveal reveal-d1">
+        <div class="icon"><svg class="ico"><use href="#i-cart"/></svg></div>
+        <h3>Einkaufshilfe</h3>
+        <ul class="check-list check-list-sm">
+          <li><svg class="ico"><use href="#i-check"/></svg> Einkäufe erledigen</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Besorgungen</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Apotheke</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Begleitung zum Einkauf</li>
+        </ul>
+      </div>
+      <div class="card service-card reveal reveal-d2">
+        <div class="icon"><svg class="ico"><use href="#i-users"/></svg></div>
+        <h3>Begleitung</h3>
+        <ul class="check-list check-list-sm">
+          <li><svg class="ico"><use href="#i-check"/></svg> Arztbesuche</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Spaziergänge</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Behördengänge</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Friedhofsbesuche</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Freizeitaktivitäten</li>
+        </ul>
+      </div>
+      <div class="card service-card reveal reveal-d3">
+        <div class="icon"><svg class="ico"><use href="#i-heart"/></svg></div>
+        <h3>Betreuung</h3>
+        <ul class="check-list check-list-sm">
+          <li><svg class="ico"><use href="#i-check"/></svg> Gesellschaft leisten</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Gespräche führen</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Spiele spielen</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Vorlesen</li>
+          <li><svg class="ico"><use href="#i-check"/></svg> Und mehr</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Vorteile ===== -->
+<section class="section" id="ueber-uns" style="padding-top:0">
+  <div class="container">
+    <div class="benefit-band reveal">
+      <span class="section-eyebrow">Warum wir?</span>
+      <h2 class="section-title">Ihre Vorteile auf einen Blick</h2>
+      <div class="benefit-grid">
+        <div class="benefit">
+          <div class="benefit-head">
+            <span class="benefit-icon"><svg class="ico"><use href="#i-shield"/></svg></span>
+            <b>Meist<br>kostenfrei</b>
+          </div>
+          <p>Mit Pflegegrad rechnen wir direkt über die Pflegekasse ab.</p>
+        </div>
+        <div class="benefit">
+          <div class="benefit-head">
+            <span class="benefit-icon"><svg class="ico"><use href="#i-users"/></svg></span>
+            <b>Persönliche<br>Betreuung</b>
+          </div>
+          <p>Wir legen Wert auf eine feste Betreuungsperson und Vertrauen.</p>
+        </div>
+        <div class="benefit">
+          <div class="benefit-head">
+            <span class="benefit-icon"><svg class="ico"><use href="#i-clock"/></svg></span>
+            <b>Zuverlässig &amp;<br>Pünktlich</b>
+          </div>
+          <p>Wir sind für Sie da – verbindlich und verantwortungsbewusst.</p>
+        </div>
+        <div class="benefit">
+          <div class="benefit-head">
+            <span class="benefit-icon"><svg class="ico"><use href="#i-pin"/></svg></span>
+            <b>Regional für<br>Sie da</b>
+          </div>
+          <p>In Ihrer Nähe – schnell verfügbar<% if (marqueeCities.length) { %> in <%= marqueeCities[0] %> und Umgebung<% } %>.</p>
+        </div>
+        <div class="benefit">
+          <div class="benefit-head">
+            <span class="benefit-icon"><svg class="ico"><use href="#i-heart"/></svg></span>
+            <b>Erfahrung &amp;<br>Herz</b>
+          </div>
+          <p>Unser Team arbeitet mit Herz und Sorgfalt im sozialen Bereich.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Ablauf + Beratungsformular ===== -->
+<section class="section" id="ablauf" style="padding-top:0">
+  <div class="container">
+    <div class="steps-split" id="kontakt">
+      <div>
+        <span class="section-eyebrow reveal">So einfach geht’s</span>
+        <h2 class="split-title reveal">In 4 einfachen Schritten<br>zur Unterstützung</h2>
+
+        <div class="flow reveal">
+          <div class="flow-item">
+            <div class="flow-icon"><svg class="ico"><use href="#i-phone"/></svg></div>
+            <span class="flow-num">1</span>
+            <b>Anfrage stellen</b>
+            <p>Kontaktieren Sie uns ganz unverbindlich.</p>
+          </div>
+          <div class="flow-item">
+            <div class="flow-icon"><svg class="ico"><use href="#i-users"/></svg></div>
+            <span class="flow-num">2</span>
+            <b>Beratungsgespräch</b>
+            <p>Wir klären gemeinsam Ihren Bedarf.</p>
+          </div>
+          <div class="flow-item">
+            <div class="flow-icon"><svg class="ico"><use href="#i-badge"/></svg></div>
+            <span class="flow-num">3</span>
+            <b>Passende Betreuung</b>
+            <p>Wir finden die passende Unterstützung für Sie.</p>
+          </div>
+          <div class="flow-item">
+            <div class="flow-icon"><svg class="ico"><use href="#i-heart"/></svg></div>
+            <span class="flow-num">4</span>
+            <b>Unterstützung beginnt</b>
+            <p>Wir starten und sind für Sie da.</p>
+          </div>
+        </div>
+      </div>
+
+      <%# Gleiche Route, Validierung und CSRF wie das Formular auf /hilfe %>
+      <form class="consult-card reveal reveal-d1" action="/hilfe" method="post">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <h3>Kostenlose Beratung anfordern</h3>
+        <p class="consult-sub">Wir rufen Sie gerne zurück!</p>
+
+        <div class="field-row">
+          <div class="field">
+            <input type="text" id="hFirst" name="first_name" required placeholder="Vorname"
+                   aria-label="Vorname" data-errmsg="Bitte geben Sie Ihren Vornamen an.">
+          </div>
+          <div class="field">
+            <input type="text" id="hLast" name="last_name" required placeholder="Nachname"
+                   aria-label="Nachname" data-errmsg="Bitte geben Sie Ihren Nachnamen an.">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <input type="tel" id="hPhone" name="phone" required inputmode="tel" placeholder="Telefonnummer"
+                   aria-label="Telefonnummer" pattern="[0-9+][0-9 \(\)\/\.\-]{5,}"
+                   data-errmsg="Bitte eine gültige Telefonnummer eingeben – wir rufen Sie darüber zurück.">
+          </div>
+          <div class="field">
+            <select id="hCity" name="city" required aria-label="Ihre Stadt"
+                    data-errmsg="Bitte wählen Sie Ihre Stadt.">
+              <option value="" disabled selected>Ihre Stadt</option>
+              <% for (const c of cities) { %><option value="<%= c.name %>"><%= c.name %></option><% } %>
+              <option value="Andere">Andere Stadt</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <select id="hGrad" name="care_level" aria-label="Pflegegrad">
+            <option value="">Pflegegrad (optional)</option>
+            <% for (const g of [1, 2, 3, 4, 5]) { %><option value="<%= g %>">Pflegegrad <%= g %></option><% } %>
+          </select>
+        </div>
+        <label class="consent consent-sm">
+          <input type="checkbox" name="privacy" required data-errmsg="Bitte bestätigen Sie die Datenschutzhinweise.">
+          <span>Ich stimme der Verarbeitung meiner Angaben zu
+          (<a href="/datenschutz" target="_blank" rel="noopener">Datenschutz</a>).</span>
+        </label>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Jetzt anfragen <span class="mv-arrow">→</span></button>
+        <p class="consult-note">Ihre Daten werden vertraulich behandelt und nicht an Dritte weitergegeben.</p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Vertrauens-Leiste ===== -->
+<section class="section" style="padding-top:0">
+  <div class="container">
+    <div class="trust-bar reveal">
+      <div class="trust-item"><svg class="ico"><use href="#i-doc"/></svg>
+        <span>Direkte Abrechnung<br>mit der Pflegekasse</span></div>
+      <div class="trust-item"><svg class="ico"><use href="#i-shield"/></svg>
+        <span>Geprüfte Betreuung<br>nach §&nbsp;45a SGB&nbsp;XI</span></div>
+      <div class="trust-item"><svg class="ico"><use href="#i-users"/></svg>
+        <span>Keine Vertragsbindung,<br>volle Flexibilität</span></div>
+      <div class="trust-item"><svg class="ico"><use href="#i-clock"/></svg>
+        <span>Auch kurzfristige<br>Termine möglich</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Häufige Fragen ===== -->
+<section class="section" id="faq" style="padding-top:0">
+  <div class="container">
+    <span class="section-eyebrow reveal">Häufige Fragen</span>
+    <h2 class="section-title reveal">Gut zu wissen</h2>
+    <div class="faq-list reveal" style="margin-top:2.4rem">
+      <details class="faq">
+        <summary>Was kostet mich die Hilfe?</summary>
+        <p>Mit einem Pflegegrad (1–5) steht Ihnen der Entlastungsbetrag von 131&nbsp;€ pro Monat zu.
+           Wir rechnen direkt darüber ab — in der Regel zahlen Sie nichts dazu.</p>
+      </details>
+      <details class="faq">
+        <summary>Muss ich etwas bei der Pflegekasse beantragen?</summary>
+        <p>Nein — wir unterstützen Sie bei allen Formalitäten und übernehmen auf Wunsch
+           die komplette Abrechnung mit Ihrer Pflegekasse.</p>
+      </details>
+      <details class="faq">
+        <summary>Wer kommt zu mir nach Hause?</summary>
+        <p>Immer dieselbe, persönlich geprüfte Betreuungsperson aus Ihrer Nähe. Jedes Profil
+           prüfen wir mit Foto und Lebenslauf, bevor es losgeht.</p>
+      </details>
+      <details class="faq">
+        <summary>Wie schnell bekomme ich Hilfe?</summary>
+        <p>Unser Ziel: eine passende Betreuung innerhalb von 7 Tagen nach Ihrem Anruf.</p>
+      </details>
+      <details class="faq">
+        <summary>Kann ich als Angehörige/r anfragen?</summary>
+        <p>Ja, sehr gern — viele Anfragen kommen von Kindern oder Enkeln. Geben Sie einfach
+           Ihre eigene Telefonnummer an, wir besprechen alles Weitere mit Ihnen.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Städte ===== -->
 <div class="marquee" aria-hidden="true">
   <div class="marquee-track">
-    <% const cities = marqueeCities.length ? marqueeCities : ['Koblenz','Mainz','Andernach','Cochem','Bingen','Wiesbaden','Mayen','Neuwied','Bonn','Lahnstein'];
-       for (let i = 0; i < 2; i++) { for (const c of cities) { %><span class="marquee-item"><svg class="ico"><use href="#i-pin"/></svg> <%= c %></span><% } } %>
+    <% const cityNames = marqueeCities.length ? marqueeCities : ['Koblenz','Mainz','Andernach','Cochem','Bingen','Wiesbaden','Mayen','Neuwied','Bonn','Lahnstein'];
+       for (let i = 0; i < 2; i++) { for (const c of cityNames) { %><span class="marquee-item"><svg class="ico"><use href="#i-pin"/></svg> <%= c %></span><% } } %>
   </div>
 </div>
 
-<section class="section">
+<!-- ===== Für Helferinnen und Helfer (Bewerbungs-Funnel bleibt erhalten) ===== -->
+<section class="section" id="mitarbeiten">
   <div class="container">
-    <div class="stats-band">
-      <div class="stat reveal"><div class="num" data-count="<%= jobCount %>"><%= jobCount %></div><div class="label"><%= jobCount === 1 ? 'Aktiver Einsatz' : 'Aktive Einsätze' %></div></div>
-      <div class="stat reveal reveal-d1"><div class="num" data-count="<%= studentCount %>"><%= studentCount %></div><div class="label"><%= studentCount === 1 ? 'Geprüfte Hilfe' : 'Geprüfte Helfer' %></div></div>
-      <div class="stat reveal reveal-d2"><div class="num" data-count="<%= cityCount %>"><%= cityCount %></div><div class="label"><%= cityCount === 1 ? 'Standort' : 'Standorte' %></div></div>
-    </div>
-  </div>
-</section>
+    <span class="section-eyebrow reveal">Für junge Helfer:innen</span>
+    <h2 class="section-title reveal">Arbeite mit — mit Sinn und fairer Bezahlung</h2>
+    <p class="section-sub reveal">
+      Du hilfst Menschen in deiner Stadt, teilst dir deine Zeiten selbst ein und wirst
+      von uns persönlich eingeteilt — kein anonymer Marktplatz.
+    </p>
 
-<!-- ===== Zwei Wege ===== -->
-<section class="section">
-  <div class="container">
-    <h2 class="section-title reveal">Zwei Wege. Eine Plattform.</h2>
-    <p class="section-sub reveal">Hilfe bekommen oder Hilfe geben — wir bringen beide Seiten persönlich zusammen.</p>
-    <div class="grid-2">
-      <div class="card card-hover reveal">
-        <div class="icon icon-float"><svg class="ico"><use href="#i-heart"/></svg></div>
-        <h3>Ich suche Hilfe</h3>
-        <p>Haushalt, Einkauf, Begleitung oder Gesellschaft — für Sie zuhause oder Ihre Einrichtung.
-           Mit Pflegegrad übernimmt die Pflegekasse in der Regel die Kosten (131&nbsp;€/Monat Entlastungsbetrag).
-           Kein Konto, keine App: Anfrage stellen, wir rufen innerhalb von 24 Stunden zurück.</p>
-        <a href="/hilfe" class="btn btn-primary" style="margin-top:1rem">Anspruch berechnen &amp; anfragen</a>
-      </div>
-      <div class="card card-hover reveal reveal-d1">
-        <div class="icon icon-float"><svg class="ico"><use href="#i-users"/></svg></div>
-        <h3>Ich suche einen Job</h3>
-        <p>Fair bezahlter Minijob mit Sinn: Du hilfst Menschen in deiner Stadt, teilst dir die Zeiten
-           flexibel ein und wirst von uns persönlich eingeteilt — kein anonymer Marktplatz.</p>
-        <a href="/register" class="btn btn-ghost" style="margin-top:1rem">Jetzt bewerben</a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="section">
-  <div class="container">
-    <h2 class="section-title reveal">Qualität beginnt bei den Menschen.</h2>
-    <p class="section-sub reveal">Kein anonymer Marktplatz — jedes Profil wird persönlich geprüft, jeder Einsatz persönlich zugeteilt.</p>
-    <div class="grid-3">
-      <div class="card card-hover reveal">
-        <div class="icon icon-float"><svg class="ico"><use href="#i-shield"/></svg></div>
-        <h3>Nur geprüfte junge Hilfe</h3>
-        <p>Jede Bewerbung wird mit Foto und Lebenslauf persönlich geprüft. Erst nach Freigabe geht es los — Verlässlichkeit ist bei uns keine Floskel.</p>
-      </div>
-      <div class="card card-hover reveal reveal-d1">
-        <div class="icon icon-float"><svg class="ico"><use href="#i-pin"/></svg></div>
-        <h3>Diskrete Standorte</h3>
-        <p>Aus Respekt vor den Bewohnerinnen und Bewohnern zeigen wir öffentlich nur die Stadt. Die genaue Adresse erhältst du erst mit deiner Einteilung.</p>
-      </div>
-      <div class="card card-hover reveal reveal-d2">
-        <div class="icon icon-float"><svg class="ico"><use href="#i-users"/></svg></div>
-        <h3>Persönliche Einteilung</h3>
-        <p>Du zeigst Interesse, wir teilen dich passend ein — nach Standort, Verfügbarkeit und Profil. Echte Vermittlung statt Algorithmus.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="so-gehts">
-  <div class="container">
-    <h2 class="section-title reveal">In vier Schritten zum Einsatz.</h2>
-    <p class="section-sub reveal">Vom Profil bis zum ersten Arbeitstag — klar und ohne Umwege.</p>
     <div class="steps" id="steps">
       <div class="step reveal">
         <h4>Bewerben</h4>
@@ -153,115 +412,107 @@
       </div>
       <div class="step reveal reveal-d2">
         <h4>Interesse aktivieren</h4>
-        <p>Du siehst alle Einsätze mit Stadt, Vergütung und Umfang — und aktivierst mit einem Klick dein Interesse für Einsätze in deiner Stadt.</p>
+        <p>Du siehst alle Jobangebote mit Stadt, Vergütung und Umfang — Interesse aktivierst du mit einem Klick.</p>
       </div>
       <div class="step reveal reveal-d3">
         <h4>Eingeteilt werden</h4>
-        <p>Passt alles, teilen wir dich persönlich ein. Erst dann erhältst du die genaue Adresse und alle Details.</p>
+        <p>Passt alles, teilen wir dich persönlich ein. Erst dann erhältst du die genaue Adresse.</p>
       </div>
     </div>
-  </div>
 
-  <!-- Schritt 3 & 4 zum Anschauen: die animierten Produkt-Demos -->
-  <div class="demo demo-duo reveal" aria-hidden="true">
-
-    <div class="demo-col">
-      <div class="demo-step-label"><span class="num">3</span> Du aktivierst dein Interesse</div>
-      <div class="demo-tilt">
-        <div class="demo-window">
-          <div class="demo-bar">
-            <span></span><span></span><span></span>
-            <div class="demo-bar-title">CleanTeam · Einsätze in deiner Nähe</div>
-          </div>
-          <div class="demo-stage-map">
-            <div class="map">
-              <i class="map-road r1"></i><i class="map-road r2"></i><i class="map-river"></i>
-              <div class="map-pin pin-sub pin-mainz"><svg class="ico"><use href="#i-pin"/></svg><span>Mainz</span></div>
-              <div class="map-pin pin-sub pin-andernach"><svg class="ico"><use href="#i-pin"/></svg><span>Andernach</span></div>
-              <div class="map-pin pin-koblenz">
-                <i class="radar"></i><i class="radar radar2"></i>
-                <svg class="ico"><use href="#i-pin"/></svg><span>Koblenz</span>
+    <div style="text-align:center; margin-top:3.5rem">
+      <div class="demo demo-duo reveal" aria-hidden="true">
+        <div class="demo-col">
+          <div class="demo-step-label"><span class="num">3</span> Du aktivierst dein Interesse</div>
+          <div class="demo-tilt">
+            <div class="demo-window">
+              <div class="demo-bar">
+                <span></span><span></span><span></span>
+                <div class="demo-bar-title">CleanTeam · Jobangebote in deiner Nähe</div>
+              </div>
+              <div class="demo-stage-map">
+                <div class="map">
+                  <i class="map-road r1"></i><i class="map-road r2"></i><i class="map-river"></i>
+                  <div class="map-pin pin-sub pin-mainz"><svg class="ico"><use href="#i-pin"/></svg><span>Mainz</span></div>
+                  <div class="map-pin pin-sub pin-andernach"><svg class="ico"><use href="#i-pin"/></svg><span>Andernach</span></div>
+                  <div class="map-pin pin-koblenz">
+                    <i class="radar"></i><i class="radar radar2"></i>
+                    <svg class="ico"><use href="#i-pin"/></svg><span>Koblenz</span>
+                  </div>
+                </div>
+                <div class="map-job">
+                  <div class="mj-top"><b>Seniorenresidenz Rheinblick</b><span class="mj-pay">15,50&nbsp;€/Std.</span></div>
+                  <div class="mj-btn">
+                    <span class="b-default">Interesse aktivieren</span>
+                    <span class="b-active"><svg class="ico"><use href="#i-check"/></svg> Interesse aktiviert</span>
+                  </div>
+                </div>
+                <div class="demo-cursor cursor-map"></div>
               </div>
             </div>
-            <div class="map-job">
-              <div class="mj-top"><b>Seniorenresidenz Rheinblick</b><span class="mj-pay">15,50&nbsp;€/Std.</span></div>
-              <div class="mj-btn">
-                <span class="b-default">Interesse aktivieren</span>
-                <span class="b-active"><svg class="ico"><use href="#i-check"/></svg> Interesse aktiviert</span>
+          </div>
+        </div>
+
+        <div class="demo-col">
+          <div class="demo-step-label"><span class="num">4</span> Wir teilen dich persönlich ein</div>
+          <div class="demo-tilt" id="demoWindow">
+            <div class="demo-window">
+              <div class="demo-bar">
+                <span></span><span></span><span></span>
+                <div class="demo-bar-title">CleanTeam · Vermittlung</div>
+              </div>
+              <div class="demo-stage">
+                <div class="demo-pool">
+                  <div class="demo-label">Interessenten</div>
+                  <div class="demo-origin">
+                    <div class="demo-chip chip-origin">
+                      <span class="demo-av">L</span>
+                      <span class="demo-txt"><b>Lena M.</b><i>Koblenz</i></span>
+                    </div>
+                    <div class="demo-chip chip-ghost"></div>
+                  </div>
+                  <div class="demo-chip chip-static">
+                    <span class="demo-av av-2">T</span>
+                    <span class="demo-txt"><b>Tim K.</b><i>Mainz</i></span>
+                  </div>
+                </div>
+
+                <div class="demo-job">
+                  <div class="demo-job-title">Seniorenresidenz Rheinblick</div>
+                  <div class="demo-tags">
+                    <span class="t-city"><svg class="ico"><use href="#i-pin"/></svg> Koblenz</span>
+                    <span>15,50&nbsp;€/Std.</span>
+                    <span class="demo-badge"><svg class="ico"><use href="#i-check"/></svg> Eingeteilt</span>
+                  </div>
+                  <div class="demo-slot">
+                    <span class="demo-slot-hint">Hierher ziehen</span>
+                    <div class="demo-chip chip-landed">
+                      <span class="demo-av">L</span>
+                      <span class="demo-txt"><b>Lena M.</b><i>Koblenz</i></span>
+                    </div>
+                  </div>
+                  <div class="demo-addr">
+                    <span class="lock lock-closed"><svg class="ico"><use href="#i-lock"/></svg></span><span class="lock lock-open"><svg class="ico"><use href="#i-unlock"/></svg></span>
+                    <span class="addr-txt">Löhrstraße 12, 56068 Koblenz</span>
+                  </div>
+                </div>
+
+                <div class="demo-chip chip-fly">
+                  <span class="demo-av">L</span>
+                  <span class="demo-txt"><b>Lena M.</b><i>Koblenz</i></span>
+                </div>
+                <div class="demo-cursor"></div>
               </div>
             </div>
-            <div class="demo-cursor cursor-map"></div>
           </div>
         </div>
+
+        <p class="demo-caption">Öffentlich siehst du nur die Stadt — die genaue Adresse wird erst mit deiner Einteilung entsperrt.</p>
       </div>
     </div>
 
-    <div class="demo-col">
-      <div class="demo-step-label"><span class="num">4</span> Wir teilen dich persönlich ein</div>
-      <div class="demo-tilt" id="demoWindow">
-    <div class="demo-window">
-      <div class="demo-bar">
-        <span></span><span></span><span></span>
-        <div class="demo-bar-title">CleanTeam · Vermittlung</div>
-      </div>
-      <div class="demo-stage">
-
-        <div class="demo-pool">
-          <div class="demo-label">Interessenten</div>
-          <div class="demo-origin">
-            <div class="demo-chip chip-origin">
-              <span class="demo-av">L</span>
-              <span class="demo-txt"><b>Lena M.</b><i>Koblenz</i></span>
-            </div>
-            <div class="demo-chip chip-ghost"></div>
-          </div>
-          <div class="demo-chip chip-static">
-            <span class="demo-av av-2">T</span>
-            <span class="demo-txt"><b>Tim K.</b><i>Mainz</i></span>
-          </div>
-        </div>
-
-        <div class="demo-job">
-          <div class="demo-job-title">Seniorenresidenz Rheinblick</div>
-          <div class="demo-tags">
-            <span class="t-city"><svg class="ico"><use href="#i-pin"/></svg> Koblenz</span>
-            <span>15,50&nbsp;€/Std.</span>
-            <span class="demo-badge"><svg class="ico"><use href="#i-check"/></svg> Eingeteilt</span>
-          </div>
-          <div class="demo-slot">
-            <span class="demo-slot-hint">Hierher ziehen</span>
-            <div class="demo-chip chip-landed">
-              <span class="demo-av">L</span>
-              <span class="demo-txt"><b>Lena M.</b><i>Koblenz</i></span>
-            </div>
-          </div>
-          <div class="demo-addr">
-            <span class="lock lock-closed"><svg class="ico"><use href="#i-lock"/></svg></span><span class="lock lock-open"><svg class="ico"><use href="#i-unlock"/></svg></span>
-            <span class="addr-txt">Löhrstraße 12, 56068 Koblenz</span>
-          </div>
-        </div>
-
-        <div class="demo-chip chip-fly">
-          <span class="demo-av">L</span>
-          <span class="demo-txt"><b>Lena M.</b><i>Koblenz</i></span>
-        </div>
-        <div class="demo-cursor"></div>
-
-      </div>
-    </div>
-      </div>
-    </div>
-
-    <p class="demo-caption">Öffentlich siehst du nur die Stadt — die genaue Adresse wird erst mit deiner Einteilung entsperrt.</p>
-  </div>
-</section>
-
-<section class="section">
-  <div class="container">
-    <div class="cta-panel reveal">
-      <h2>Bereit für Arbeit, die ankommt?</h2>
-      <p>Faire Vergütung, planbare Einsätze und ein Team, das dich persönlich kennt. Bewirb dich jetzt — wir melden uns innerhalb von 24 Stunden.</p>
-      <a href="/register" class="btn btn-primary btn-lg">Bewerbung starten</a>
+    <div style="text-align:center; margin-top:2.5rem">
+      <a href="/register" class="btn btn-primary btn-lg">Jetzt bewerben</a>
     </div>
   </div>
 </section>

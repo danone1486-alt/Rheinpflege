@@ -71,6 +71,28 @@
         </div>
       </div>
       <div class="field">
+        <label>Wie gut sprichst du Deutsch?</label>
+        <div class="level-list">
+          <% const LEVELS = [
+               ['C2', 'Muttersprache'],
+               ['C1', 'Fortgeschrittene Stufe'],
+               ['B2', 'Obere Mittelstufe'],
+               ['B1', 'Mittelstufe'],
+               ['A2', 'Untere Mittelstufe'],
+               ['A1', 'Grundkenntnisse'],
+             ]; %>
+          <% for (const [code, name] of LEVELS) { %>
+            <label class="level-opt">
+              <span class="level-text"><span class="level-code"><%= code %></span> <%= name %></span>
+              <input type="radio" name="german_level" value="<%= code %>" required
+                     data-errmsg="Bitte wähle dein Sprachniveau aus.">
+              <span class="level-mark"></span>
+            </label>
+          <% } %>
+        </div>
+        <div class="hint">Unsere Kundinnen und Kunden sind meist ältere Menschen — deshalb ist uns die Verständigung wichtig.</div>
+      </div>
+      <div class="field">
         <label>Profilfoto (JPG/PNG, max. 5 MB)</label>
         <div class="file-drop" data-label="Foto auswählen oder hierher ziehen">
           <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required data-errmsg="Bitte ein Profilfoto auswählen.">

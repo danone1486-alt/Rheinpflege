@@ -251,6 +251,7 @@
         <div style="color:var(--text-secondary); font-size:0.92rem; margin-top:0.2rem">
           <% if (user.work_days.length) { %><%= user.work_days.join(', ') %><% } %>
           <% if (user.weekly_hours) { %> · <strong><%= String(Number(user.weekly_hours)).replace('.', ',') %> Std./Woche</strong><% } %>
+          <% if (user.german_level) { %> · Deutsch <strong><%= user.german_level %></strong> (<%= germanLevels[user.german_level] %>)<% } %>
         </div>
         <div style="margin-top:0.5rem">
           <% if (user.status === 'approved') { %><span class="badge-status badge-approved">Freigeschaltet</span>

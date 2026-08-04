@@ -22,6 +22,8 @@ const PORT = process.env.PORT || 3201;
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const IS_PROD = NODE_ENV === 'production';
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
+// Servicerufnummer für Header & Startseite (leer = Telefon-Buttons werden ausgeblendet)
+const CONTACT_PHONE = process.env.CONTACT_PHONE || '';
 
 // In Produktion MUSS ein Secret gesetzt sein – sonst Start verweigern.
 const SECRET = process.env.SESSION_SECRET;
@@ -188,6 +190,18 @@ app.use((req, res, next) => {
   next();
 });
 
+// Session VOR jedem Redirect sichern. Der Postgres-Store schreibt asynchron —
+// sonst kann der Browser die Folgeseite anfordern, bevor die Flash-Meldung
+// gespeichert ist, und die Bestätigung geht verloren.
+app.use((req, res, next) => {
+  const redirect = res.redirect.bind(res);
+  res.redirect = (...args) => {
+    if (req.session) req.session.save(() => redirect(...args));
+    else redirect(...args);
+  };
+  next();
+});
+
 // Datums-Helfer für Templates (deutsch, Zeitzone Berlin — Server kann UTC laufen)
 const fmtDate = iso => new Date(iso).toLocaleDateString('de-DE',
   { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });
@@ -203,6 +217,8 @@ app.use((req, res, next) => {
   res.locals.success = req.flash('success');
   res.locals.path = req.path;
   res.locals.canonicalUrl = BASE_URL.replace(/\/$/, '') + (req.path === '/' ? '' : req.path);
+  res.locals.contactPhone = CONTACT_PHONE;
+  res.locals.germanLevels = GERMAN_LEVELS;
   res.locals.fmtDate = fmtDate;
   res.locals.fmtDateTime = fmtDateTime;
   next();
@@ -253,6 +269,12 @@ for (const param of ['id', 'userId']) {
   });
 }
 
+// Sprachniveau Deutsch (GER) — Reihenfolge = Anzeigereihenfolge im Formular
+const GERMAN_LEVELS = {
+  C2: 'Muttersprache', C1: 'Fortgeschrittene Stufe', B2: 'Obere Mittelstufe',
+  B1: 'Mittelstufe', A2: 'Untere Mittelstufe', A1: 'Grundkenntnisse',
+};
+
 // Telefonnummern: nur Ziffern/übliche Formatzeichen, mindestens 6 Ziffern
 function validPhone(value) {
   const digits = (value.match(/\d/g) || []).length;
@@ -300,14 +322,17 @@ app.get('/', async (req, res) => {
   const [jobsRes, studentsRes, citiesRes] = await Promise.all([
     supabase.from('jobs').select('id', { count: 'exact', head: true }).eq('active', true),
     supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'student').eq('status', 'approved'),
-    supabase.from('cities').select('name').eq('active', true).order('name'),
+    supabase.from('cities').select('id,name,slug').eq('active', true).order('name'),
   ]);
-  const jobCount = jobsRes.count ?? 0;
-  const studentCount = studentsRes.count ?? 0;
-  const marqueeCities = (citiesRes.data || []).map(c => c.name);
+  const cities = citiesRes.data || [];
   res.render('home', {
-    title: 'CleanTeam – Sorgfalt, vermittelt.',
-    jobCount, studentCount, cityCount: marqueeCities.length, marqueeCities,
+    title: 'CleanTeam – Alltagshilfe mit Herz',
+    jobCount: jobsRes.count ?? 0,
+    studentCount: studentsRes.count ?? 0,
+    cityCount: cities.length,
+    marqueeCities: cities.map(c => c.name),
+    cities,
+    needOptions: NEED_OPTIONS,
   });
 });
 
@@ -318,7 +343,10 @@ app.get('/hilfe', async (req, res) => {
 });
 
 app.post('/hilfe', apiLimiter, async (req, res) => {
-  const name = String(req.body.name || '').trim();
+  // Formulare liefern entweder ein Namensfeld oder Vor-/Nachname getrennt
+  const name = String(req.body.name
+    || [req.body.first_name, req.body.last_name].filter(Boolean).join(' ')
+    || '').trim();
   const phone = String(req.body.phone || '').trim();
   const email = String(req.body.email || '').trim();
   const city = String(req.body.city || '').trim();
@@ -509,6 +537,10 @@ app.post('/register', authLimiter, (req, res) => {
       req.flash('error', 'Die Passwörter stimmen nicht überein.');
       return res.redirect('/register');
     }
+    if (!GERMAN_LEVELS[req.body.german_level]) {
+      req.flash('error', 'Bitte gib an, wie gut du Deutsch sprichst.');
+      return res.redirect('/register');
+    }
     if (!req.files?.photo?.[0] || !req.files?.cv?.[0]) {
       req.flash('error', 'Bitte Profilfoto und Lebenslauf hochladen — beides brauchen wir für die Prüfung.');
       return res.redirect('/register');
@@ -544,8 +576,9 @@ app.post('/register', authLimiter, (req, res) => {
       const weeklyHoursRaw = parseFloat(req.body.weekly_hours);
       const { error } = await supabase.from('users').insert({
         name, email, phone, city, photo_path: photo, cv_path: cv, auth_id: created.user.id,
-        weekly_hours: weeklyHoursRaw >= 1 && weeklyHoursRaw <= 40 ? weeklyHoursRaw : null,
+        weekly_hours: weeklyHoursRaw >= 0.5 && weeklyHoursRaw <= 40 ? weeklyHoursRaw : null,
         availability: String(req.body.availability || '').trim().slice(0, 300),
+        german_level: req.body.german_level,
       });
       if (error) {
         await supabase.auth.admin.deleteUser(created.user.id).catch(() => {});
@@ -706,7 +739,7 @@ function payoutDateFor(workDate) {
 
 app.get('/profile', requireAuth, async (req, res) => {
   const user = must(await supabase.from('users')
-    .select('id,name,email,phone,city,status,photo_path,cv_path,weekly_hours,availability,work_days,paused,created_at')
+    .select('id,name,email,phone,city,status,photo_path,cv_path,weekly_hours,availability,work_days,german_level,paused,created_at')
     .eq('id', req.session.userId).single());
   // Volle Adresse NUR für zugewiesene Einsätze
   const assignedRows = must(await supabase.from('applications')
@@ -855,7 +888,7 @@ app.get('/admin', requireAdmin, async (req, res) => {
   const [pendingRes, studentsRes, jobsRes, assignRes, leadsRes, customersRes, citiesRes, entriesRes] = await Promise.all([
     supabase.from('users').select('*')
       .eq('status', 'pending').eq('role', 'student').order('created_at'),
-    supabase.from('users').select('id,name,email,phone,city,status,photo_path,cv_path,weekly_hours,availability,work_days,paused,created_at')
+    supabase.from('users').select('id,name,email,phone,city,status,photo_path,cv_path,weekly_hours,availability,work_days,german_level,paused,created_at')
       .eq('role', 'student').neq('status', 'pending').order('created_at', { ascending: false }),
     supabase.from('jobs_overview').select('*').order('created_at', { ascending: false }),
     supabase.from('applications').select('id', { count: 'exact', head: true }).eq('status', 'assigned'),
@@ -1030,7 +1063,7 @@ app.get('/api/admin/board', requireAdmin, async (req, res) => {
     .eq('active', true).order('city').order('title'));
   // Nur freigeschaltete, nicht pausierte Angestellte in den Pool
   const apps = must(await supabase.from('applications')
-    .select('id,job_id,student_id,status,users!inner(name,city,photo_path,status,paused,weekly_hours,availability,work_days)')
+    .select('id,job_id,student_id,status,users!inner(name,city,photo_path,status,paused,weekly_hours,availability,work_days,german_level)')
     .eq('users.status', 'approved').eq('users.paused', false));
   const cityRows = must(await supabase.from('cities').select('name,lat,lng').not('lat', 'is', null));
   res.json({
@@ -1041,6 +1074,7 @@ app.get('/api/admin/board', requireAdmin, async (req, res) => {
       name: a.users.name, studentCity: a.users.city, hasPhoto: !!a.users.photo_path,
       weeklyHours: a.users.weekly_hours, availability: a.users.availability,
       workDays: a.users.work_days || [],
+      germanLevel: a.users.german_level,
     })),
   });
 });

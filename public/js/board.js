@@ -82,6 +82,7 @@
     const info = el('div', 'info');
     const detail = [app.studentCity || '—'];
     if (app.weeklyHours) detail.push(String(app.weeklyHours).replace('.', ',') + ' Std./Wo.');
+    if (app.germanLevel) detail.push('Deutsch ' + app.germanLevel);
     info.append(el('div', 'n', app.name), el('div', 'c', detail.join(' · ')));
     const hints = [];
     if (app.workDays?.length) hints.push(app.workDays.join(', '));

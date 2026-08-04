@@ -12,7 +12,7 @@
   <meta property="og:url" content="<%= canonicalUrl %>">
   <meta property="og:site_name" content="CleanTeam">
   <meta name="csrf" content="<%= csrf %>">
-  <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="%230071e3"/><path d="M32 13l4.8 14.2L51 32l-14.2 4.8L32 51l-4.8-14.2L13 32l14.2-4.8z" fill="white"/></svg>'>
+  <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="%2352a558"/><path d="M32 13l4.8 14.2L51 32l-14.2 4.8L32 51l-4.8-14.2L13 32l14.2-4.8z" fill="white"/></svg>'>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -40,6 +40,9 @@
     <symbol id="i-euro" viewBox="0 0 24 24"><path d="M4 10h12"/><path d="M4 14h9"/><path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.73 5.08A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/><path d="M9.9 9.9a3 3 0 0 0 4.24 4.24"/></symbol>
+    <symbol id="i-house-heart" viewBox="0 0 24 24"><path d="M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M12 17.3c-2-1.5-3.2-2.6-3.2-4a1.9 1.9 0 0 1 3.2-1.3 1.9 1.9 0 0 1 3.2 1.3c0 1.4-1.2 2.5-3.2 4Z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h6"/><path d="M8 13h8M8 17h5"/></symbol>
+    <symbol id="i-badge" viewBox="0 0 24 24"><circle cx="12" cy="10" r="6"/><path d="m9 15.5-1 6.5 4-2 4 2-1-6.5"/></symbol>
   </svg>
 
   <% if ((error && error.length) || (success && success.length)) { %>
@@ -51,7 +54,10 @@
 
   <header class="nav">
     <nav class="nav-inner container-wide">
-      <a href="/" class="nav-brand"><span class="mark"><svg class="ico"><use href="#i-sparkle"/></svg></span> <span class="brand-name">CleanTeam</span></a>
+      <a href="/" class="nav-brand">
+        <span class="mark"><svg class="ico"><use href="#i-house-heart"/></svg></span>
+        <span class="brand-name"><b>CleanTeam</b><i>Alltagshilfe</i></span>
+      </a>
       <div class="nav-links">
         <% if (currentUser) { %>
           <% if (currentUser.role === 'admin') { %>
@@ -65,11 +71,19 @@
           <span class="hide-mobile"><%= currentUser.name.split(' ')[0] %></span>
           <form action="/logout" method="post"><input type="hidden" name="_csrf" value="<%= csrf %>"><button type="submit" class="btn btn-quiet btn-sm">Abmelden</button></form>
         <% } else { %>
-          <a href="/hilfe" class="<%= path === '/hilfe' ? 'active' : '' %>">Hilfe anfragen</a>
-          <a href="/staedte" class="hide-mobile <%= path.startsWith('/staedte') ? 'active' : '' %>">Städte</a>
-          <a href="/so-funktionierts" class="hide-mobile <%= path === '/so-funktionierts' ? 'active' : '' %>">So funktioniert’s</a>
-          <a href="/login" class="<%= path === '/login' ? 'active' : '' %>">Anmelden</a>
-          <a href="/register" class="btn btn-primary btn-sm">Jetzt bewerben</a>
+          <a href="/" class="hide-mobile <%= path === '/' ? 'active' : '' %>">Startseite</a>
+          <a href="/#leistungen" class="hide-mobile">Leistungen</a>
+          <a href="/#ueber-uns" class="hide-mobile">Über uns</a>
+          <a href="/#ablauf" class="hide-mobile">Ablauf</a>
+          <a href="/#faq" class="hide-mobile">Häufige Fragen</a>
+          <a href="/#kontakt" class="hide-mobile">Kontakt</a>
+          <% if (contactPhone) { %>
+            <a href="tel:<%= contactPhone.replace(/[^0-9+]/g, '') %>" class="btn btn-primary btn-sm">
+              <svg class="ico"><use href="#i-phone"/></svg> <%= contactPhone %>
+            </a>
+          <% } else { %>
+            <a href="/#kontakt" class="btn btn-primary btn-sm"><svg class="ico"><use href="#i-phone"/></svg> Kontakt aufnehmen</a>
+          <% } %>
         <% } %>
       </div>
     </nav>
