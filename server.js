@@ -2,7 +2,8 @@ require('dotenv').config();
 
 const express = require('express');
 const session = require('express-session');
-const SqliteStore = require('better-sqlite3-session-store')(session);
+const PgSession = require('connect-pg-simple').default;
+const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const flash = require('connect-flash');
 const multer = require('multer');
@@ -11,7 +12,6 @@ const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
-const Database = require('better-sqlite3');
 
 const supabase = require('./lib/supabase');
 const mailer = require('./lib/mailer');
@@ -35,12 +35,12 @@ const sessionSecret = SECRET || crypto.randomBytes(32).toString('hex');
 // ============================================================
 // Datenbank: Supabase (Postgres) über lib/supabase.js
 // Schema & Migrationen: db/ (siehe AGENTS.md — DB-Richtlinie)
-// Sessions bleiben bewusst lokal (data/sessions.db).
+// Sessions: PostgreSQL via connect-pg-simple (persistent, Vercel-kompatibel)
 // ============================================================
-const sessionsDbPath = path.join(__dirname, 'data', 'sessions.db');
-fs.mkdirSync(path.dirname(sessionsDbPath), { recursive: true });
-const sessionsDb = new Database(sessionsDbPath);
-sessionsDb.pragma('journal_mode = WAL');
+const pgPool = new Pool({
+  connectionString: process.env.SUPABASE_DB_URL,
+  ssl: IS_PROD ? { rejectUnauthorized: false } : false,
+});
 
 // Supabase-Ergebnis auspacken oder Fehler werfen (Express 5 fängt async-Fehler)
 function must({ data, error }) {
@@ -128,7 +128,7 @@ app.use(helmet({
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(session({
-  store: new SqliteStore({ client: sessionsDb, expired: { clear: true, intervalMs: 15 * 60 * 1000 } }),
+  store: new PgSession({ pool: pgPool, tableName: 'session' }),
   secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
@@ -543,11 +543,11 @@ app.use((err, req, res, next) => {
 ensureAdmin()
   .then(() => {
     const server = app.listen(PORT, () => {
-      console.log(`\nCleanTeam läuft: http://localhost:${PORT}  (${NODE_ENV}, DB: Supabase)\n`);
+      console.log(`\nCleanTeam läuft: http://localhost:${PORT}  (${NODE_ENV}, DB: Supabase, Sessions: PostgreSQL)\n`);
     });
     for (const sig of ['SIGINT', 'SIGTERM']) {
       process.on(sig, () => {
-        server.close(() => { sessionsDb.close(); process.exit(0); });
+        server.close(() => { pgPool.end(); process.exit(0); });
       });
     }
   })
