@@ -7,15 +7,19 @@ Diese Datei ist die verbindliche Quelle („Soul/Harness") — bei Widersprüche
 
 Vermittlungsplattform: Studierende reinigen für Pflege- und Senioreneinrichtungen.
 
-- **Stack:** Node.js (>=18), Express 5, EJS-Views, better-sqlite3 (aktuell), Supabase (Ziel)
+- **Stack:** Node.js (>=18), Express 5, EJS-Views, **Supabase (Postgres)** als Datenbank,
+  **Brevo** für Transaktions-E-Mails, lokale SQLite nur noch für Sessions
 - **Start:** `npm run dev` (watch) bzw. `npm start` — Standardport **3201**
 - **Struktur:**
   - `server.js` — kompletter Server inkl. Routen, Auth (Sessions + bcrypt), Uploads (multer)
+  - `lib/supabase.js` — serverseitiger Supabase-Client (Secret Key)
+  - `lib/mailer.js` — Brevo-Mailversand (fire-and-forget; ohne API-Key nur Logging)
+  - `scripts/migrate.js` — Migrations-Runner (`npm run migrate`, braucht `SUPABASE_DB_URL`)
   - `views/` — EJS-Templates
   - `public/` — statische Assets
   - `db/` — DB-Protokoll (Migrationen + Schema, siehe unten)
-  - `data/` — lokale SQLite-DB (`cleaning.db`, nicht committen)
-  - `uploads/` — hochgeladene Dateien (nicht committen)
+  - `data/` — lokale Session-DB (`sessions.db`, nicht committen)
+  - `uploads/` — hochgeladene Dateien (lokal; nicht committen)
 
 ## Datenbank-Richtlinie (verbindlich)
 
@@ -33,18 +37,27 @@ Vermittlungsplattform: Studierende reinigen für Pflege- und Senioreneinrichtung
 
 ### Datenbank-Stand
 
-- **Aktuell (Bestand):** SQLite via better-sqlite3, Schema inline in `server.js`
-  (Tabellen: `users`, `jobs`, `applications`; Sessions über better-sqlite3-session-store).
-- **Ziel:** Supabase — Projekt: https://uxrfieqeppvxugsivkyq.supabase.co
-- Alle neuen DB-Arbeiten laufen gegen Supabase und werden nach obiger Richtlinie protokolliert.
+- **Supabase (Postgres)** — Projekt: https://uxrfieqeppvxugsivkyq.supabase.co
+  - Tabellen `users`, `jobs`, `applications` + View `jobs_overview` (siehe `db/schema.sql`)
+  - RLS auf allen Tabellen aktiviert, keine Policies — Zugriff ausschließlich
+    serverseitig über den Secret Key (`lib/supabase.js`)
+  - E-Mails sind `citext` (case-insensitive), `active` ist boolean
+- Migrationen ausführen: `npm run migrate` (braucht `SUPABASE_DB_URL` in `.env`)
+  oder das Skript aus `db/migrations/` im Supabase SQL-Editor ausführen —
+  danach den Status-Kommentar im Skript auf „ausgeführt" setzen.
+- **Sessions** liegen bewusst lokal in `data/sessions.db` (better-sqlite3), nicht in Supabase.
+- **Uploads** (Fotos/CVs) liegen lokal in `uploads/`; Umzug auf Supabase Storage ist offen.
 
 ## Umgebung & Secrets
 
 - Konfiguration über `.env` (nie committen); committbare Vorlage: `.env.example`.
 - Erwartete Variablen: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` (sb_publishable_..., darf
   öffentlich sein), `SUPABASE_SECRET_KEY` (sb_secret_..., voller Zugriff),
+  `SUPABASE_DB_URL` (nur für `npm run migrate`), `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`,
+  `BREVO_SENDER_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `BASE_URL`,
   `SESSION_SECRET` (in Produktion Pflicht — Server verweigert sonst den Start), `PORT`, `NODE_ENV`.
-- `SUPABASE_SECRET_KEY` ausschließlich serverseitig verwenden, niemals im Frontend.
+- `SUPABASE_SECRET_KEY` und `SUPABASE_DB_URL` ausschließlich serverseitig verwenden, niemals im Frontend.
+- E-Mail-Versand nur über `lib/mailer.js` (fire-and-forget) — Mailfehler dürfen nie einen Request abbrechen.
 - Neue Env-Variablen immer auch in `.env.example` nachziehen.
 
 ## Coding-Richtlinien

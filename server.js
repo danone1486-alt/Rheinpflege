@@ -13,10 +13,14 @@ const path = require('path');
 const fs = require('fs');
 const Database = require('better-sqlite3');
 
+const supabase = require('./lib/supabase');
+const mailer = require('./lib/mailer');
+
 const app = express();
 const PORT = process.env.PORT || 3201;
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const IS_PROD = NODE_ENV === 'production';
+const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
 
 // In Produktion MUSS ein Secret gesetzt sein – sonst Start verweigern.
 const SECRET = process.env.SESSION_SECRET;
@@ -29,74 +33,40 @@ if (!SECRET) {
 const sessionSecret = SECRET || crypto.randomBytes(32).toString('hex');
 
 // ============================================================
-// Datenbank
+// Datenbank: Supabase (Postgres) über lib/supabase.js
+// Schema & Migrationen: db/ (siehe AGENTS.md — DB-Richtlinie)
+// Sessions bleiben bewusst lokal (data/sessions.db).
 // ============================================================
-const dbPath = path.join(__dirname, 'data', 'cleaning.db');
-fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-const db = new Database(dbPath);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+const sessionsDbPath = path.join(__dirname, 'data', 'sessions.db');
+fs.mkdirSync(path.dirname(sessionsDbPath), { recursive: true });
+const sessionsDb = new Database(sessionsDbPath);
+sessionsDb.pragma('journal_mode = WAL');
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    email TEXT UNIQUE NOT NULL COLLATE NOCASE,
-    phone TEXT,
-    password TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student','admin')),
-    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
-    city TEXT,
-    photo_path TEXT,
-    cv_path TEXT,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS jobs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    title TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    category TEXT NOT NULL DEFAULT 'Unterhaltsreinigung',
-    city TEXT NOT NULL,               -- öffentlich sichtbar (nur Stadt!)
-    address TEXT NOT NULL DEFAULT '', -- vertraulich, erst nach Zuweisung sichtbar
-    lat REAL, lng REAL,
-    hourly_pay REAL NOT NULL DEFAULT 15.0,
-    schedule TEXT NOT NULL DEFAULT '',
-    max_students INTEGER NOT NULL DEFAULT 3,
-    requirements TEXT NOT NULL DEFAULT '',
-    active INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS applications (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
-    student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    status TEXT NOT NULL DEFAULT 'interested' CHECK (status IN ('interested','assigned')),
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    assigned_at TEXT,
-    UNIQUE (job_id, student_id)
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_applications_job ON applications(job_id);
-  CREATE INDEX IF NOT EXISTS idx_applications_student ON applications(student_id);
-`);
+// Supabase-Ergebnis auspacken oder Fehler werfen (Express 5 fängt async-Fehler)
+function must({ data, error }) {
+  if (error) throw new Error(`Supabase: ${error.message}`);
+  return data;
+}
 
 // Admin-Konto anlegen bzw. Passwort aus .env synchronisieren
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@cleanteam.local';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
-{
-  const existing = db.prepare("SELECT id FROM users WHERE role='admin' AND email=?").get(ADMIN_EMAIL);
+async function ensureAdmin() {
+  const existing = must(await supabase.from('users')
+    .select('id').eq('role', 'admin').eq('email', ADMIN_EMAIL).maybeSingle());
   if (!existing) {
     const pw = ADMIN_PASSWORD || crypto.randomBytes(9).toString('base64url');
-    db.prepare("INSERT INTO users (name,email,password,role,status) VALUES ('Administrator',?,?,'admin','approved')")
-      .run(ADMIN_EMAIL, bcrypt.hashSync(pw, 12));
+    must(await supabase.from('users').insert({
+      name: 'Administrator', email: ADMIN_EMAIL,
+      password: bcrypt.hashSync(pw, 12), role: 'admin', status: 'approved',
+    }));
     if (!ADMIN_PASSWORD) {
       console.log(`\n>>> Admin-Konto angelegt: ${ADMIN_EMAIL} / ${pw}`);
       console.log('>>> Bitte ADMIN_PASSWORD in .env setzen und Passwort ändern!\n');
     }
   } else if (ADMIN_PASSWORD) {
-    db.prepare('UPDATE users SET password=? WHERE id=?').run(bcrypt.hashSync(ADMIN_PASSWORD, 12), existing.id);
+    must(await supabase.from('users')
+      .update({ password: bcrypt.hashSync(ADMIN_PASSWORD, 12) }).eq('id', existing.id));
   }
 }
 
@@ -158,7 +128,7 @@ app.use(helmet({
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(session({
-  store: new SqliteStore({ client: db, expired: { clear: true, intervalMs: 15 * 60 * 1000 } }),
+  store: new SqliteStore({ client: sessionsDb, expired: { clear: true, intervalMs: 15 * 60 * 1000 } }),
   secret: sessionSecret,
   resave: false,
   saveUninitialized: false,
@@ -202,10 +172,15 @@ function requireAdmin(req, res, next) {
 // ============================================================
 // Öffentliche Seiten
 // ============================================================
-app.get('/', (req, res) => {
-  const jobCount = db.prepare('SELECT COUNT(*) c FROM jobs WHERE active=1').get().c;
-  const studentCount = db.prepare("SELECT COUNT(*) c FROM users WHERE role='student' AND status='approved'").get().c;
-  const cityCount = db.prepare('SELECT COUNT(DISTINCT city) c FROM jobs WHERE active=1').get().c;
+app.get('/', async (req, res) => {
+  const [jobsRes, studentsRes, citiesRes] = await Promise.all([
+    supabase.from('jobs').select('id', { count: 'exact', head: true }).eq('active', true),
+    supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'student').eq('status', 'approved'),
+    supabase.from('jobs').select('city').eq('active', true),
+  ]);
+  const jobCount = jobsRes.count ?? 0;
+  const studentCount = studentsRes.count ?? 0;
+  const cityCount = new Set((citiesRes.data || []).map(j => j.city)).size;
   res.render('home', { title: 'CleanTeam – Sorgfalt, vermittelt.', jobCount, studentCount, cityCount });
 });
 
@@ -214,10 +189,10 @@ app.get('/login', (req, res) => {
   res.render('login', { title: 'Anmelden – CleanTeam' });
 });
 
-app.post('/login', authLimiter, (req, res) => {
+app.post('/login', authLimiter, async (req, res) => {
   const email = String(req.body.email || '').trim();
   const password = String(req.body.password || '');
-  const user = db.prepare('SELECT * FROM users WHERE email=?').get(email);
+  const user = must(await supabase.from('users').select('*').eq('email', email).maybeSingle());
   // Immer vergleichen (Timing), generische Fehlermeldung (kein User-Enumeration)
   const ok = user && bcrypt.compareSync(password, user.password);
   if (!ok) {
@@ -282,15 +257,24 @@ app.post('/register', authLimiter, (req, res) => {
       const hashed = await bcrypt.hash(password, 12);
       const photo = req.files?.photo?.[0]?.filename || null;
       const cv = req.files?.cv?.[0]?.filename || null;
-      db.prepare('INSERT INTO users (name,email,phone,city,password,photo_path,cv_path) VALUES (?,?,?,?,?,?,?)')
-        .run(name, email, phone, city, hashed, photo, cv);
+      const { error } = await supabase.from('users').insert({
+        name, email, phone, city, password: hashed, photo_path: photo, cv_path: cv,
+      });
+      if (error) {
+        cleanup();
+        req.flash('error', error.code === '23505'
+          ? 'Diese E-Mail-Adresse ist bereits registriert.'
+          : 'Registrierung fehlgeschlagen. Bitte versuche es erneut.');
+        return res.redirect('/register');
+      }
+      mailer.registrationReceived({ name, email });
+      mailer.newRegistrationAdminNotice(ADMIN_EMAIL, { name, email, city });
       req.flash('success', 'Bewerbung eingegangen! Wir prüfen dein Profil innerhalb von 24 Stunden.');
       res.redirect('/login');
     } catch (e) {
       cleanup();
-      req.flash('error', /unique/i.test(e.message)
-        ? 'Diese E-Mail-Adresse ist bereits registriert.'
-        : 'Registrierung fehlgeschlagen. Bitte versuche es erneut.');
+      console.error(e);
+      req.flash('error', 'Registrierung fehlgeschlagen. Bitte versuche es erneut.');
       res.redirect('/register');
     }
   });
@@ -303,57 +287,63 @@ app.post('/logout', (req, res) => {
 // ============================================================
 // Studenten-Bereich  (Adresse bleibt verborgen – nur Stadt!)
 // ============================================================
-app.get('/jobs', requireAuth, (req, res) => {
+app.get('/jobs', requireAuth, async (req, res) => {
   const cityFilter = String(req.query.city || '').trim();
-  let jobs = db.prepare(`
-    SELECT j.id, j.title, j.description, j.category, j.city, j.hourly_pay, j.schedule,
-           j.max_students, j.requirements, j.created_at,
-           (SELECT COUNT(*) FROM applications a WHERE a.job_id=j.id AND a.status='assigned') AS assigned_count
-    FROM jobs j WHERE j.active=1 ORDER BY j.created_at DESC`).all();
+  let jobs = must(await supabase.from('jobs_overview')
+    .select('id,title,description,category,city,hourly_pay,schedule,max_students,requirements,created_at,assigned_count')
+    .eq('active', true).order('created_at', { ascending: false }));
 
   const cities = [...new Set(jobs.map(j => j.city))].sort();
   if (cityFilter) jobs = jobs.filter(j => j.city === cityFilter);
 
-  const mine = db.prepare('SELECT job_id, status FROM applications WHERE student_id=?').all(req.session.userId);
+  const mine = must(await supabase.from('applications')
+    .select('job_id,status').eq('student_id', req.session.userId));
   const myMap = Object.fromEntries(mine.map(a => [a.job_id, a.status]));
 
   res.render('jobs', { title: 'Einsätze – CleanTeam', jobs, cities, cityFilter, myMap });
 });
 
-app.post('/jobs/:id/interest', requireAuth, (req, res) => {
-  const job = db.prepare('SELECT id, max_students FROM jobs WHERE id=? AND active=1').get(req.params.id);
+app.post('/jobs/:id/interest', requireAuth, async (req, res) => {
+  const job = must(await supabase.from('jobs')
+    .select('id,max_students').eq('id', req.params.id).eq('active', true).maybeSingle());
   if (!job) { req.flash('error', 'Einsatz nicht gefunden.'); return res.redirect('/jobs'); }
-  try {
-    db.prepare("INSERT INTO applications (job_id, student_id) VALUES (?,?)").run(job.id, req.session.userId);
-    req.flash('success', 'Interesse aktiviert – wir melden uns, sobald du eingeteilt wirst.');
-  } catch {
+  const { error } = await supabase.from('applications')
+    .insert({ job_id: job.id, student_id: req.session.userId });
+  if (error) {
     req.flash('error', 'Du hast dein Interesse für diesen Einsatz bereits aktiviert.');
+  } else {
+    req.flash('success', 'Interesse aktiviert – wir melden uns, sobald du eingeteilt wirst.');
   }
   res.redirect('/jobs');
 });
 
-app.post('/jobs/:id/withdraw', requireAuth, (req, res) => {
-  const info = db.prepare("DELETE FROM applications WHERE job_id=? AND student_id=? AND status='interested'")
-    .run(req.params.id, req.session.userId);
-  req.flash(info.changes ? 'success' : 'error',
-    info.changes ? 'Interesse zurückgezogen.' : 'Bereits eingeteilte Einsätze kannst du nur über uns absagen.');
+app.post('/jobs/:id/withdraw', requireAuth, async (req, res) => {
+  const deleted = must(await supabase.from('applications').delete()
+    .eq('job_id', req.params.id).eq('student_id', req.session.userId)
+    .eq('status', 'interested').select('id'));
+  const changed = deleted.length > 0;
+  req.flash(changed ? 'success' : 'error',
+    changed ? 'Interesse zurückgezogen.' : 'Bereits eingeteilte Einsätze kannst du nur über uns absagen.');
   res.redirect('/jobs');
 });
 
-app.get('/profile', requireAuth, (req, res) => {
-  const user = db.prepare('SELECT id,name,email,phone,city,status,photo_path,cv_path,created_at FROM users WHERE id=?')
-    .get(req.session.userId);
+app.get('/profile', requireAuth, async (req, res) => {
+  const user = must(await supabase.from('users')
+    .select('id,name,email,phone,city,status,photo_path,cv_path,created_at')
+    .eq('id', req.session.userId).single());
   // Volle Adresse NUR für zugewiesene Einsätze
-  const assigned = db.prepare(`
-    SELECT j.*, a.assigned_at FROM jobs j
-    JOIN applications a ON a.job_id=j.id
-    WHERE a.student_id=? AND a.status='assigned' AND j.active=1
-    ORDER BY a.assigned_at DESC`).all(req.session.userId);
-  const interested = db.prepare(`
-    SELECT j.id, j.title, j.city, j.hourly_pay, j.schedule, j.category
-    FROM jobs j JOIN applications a ON a.job_id=j.id
-    WHERE a.student_id=? AND a.status='interested' AND j.active=1
-    ORDER BY a.created_at DESC`).all(req.session.userId);
+  const assignedRows = must(await supabase.from('applications')
+    .select('assigned_at, jobs!inner(*)')
+    .eq('student_id', req.session.userId).eq('status', 'assigned').eq('jobs.active', true)
+    .order('assigned_at', { ascending: false }));
+  const assigned = assignedRows.map(r => ({ ...r.jobs, assigned_at: r.assigned_at }));
+
+  const interestedRows = must(await supabase.from('applications')
+    .select('created_at, jobs!inner(id,title,city,hourly_pay,schedule,category)')
+    .eq('student_id', req.session.userId).eq('status', 'interested').eq('jobs.active', true)
+    .order('created_at', { ascending: false }));
+  const interested = interestedRows.map(r => r.jobs);
+
   res.render('profile', { title: 'Mein Bereich – CleanTeam', user, assigned, interested });
 });
 
@@ -361,15 +351,16 @@ app.get('/profile', requireAuth, (req, res) => {
 // Geschützte Datei-Auslieferung (Fotos & Lebensläufe)
 // ============================================================
 function serveUserFile(kind) {
-  return (req, res) => {
+  return async (req, res) => {
     const targetId = parseInt(req.params.userId, 10);
     const isSelf = req.session.userId === targetId;
     const isAdmin = req.session.role === 'admin';
     if (!isSelf && !isAdmin) return res.status(403).end();
-    const user = db.prepare(`SELECT ${kind === 'photo' ? 'photo_path' : 'cv_path'} AS f FROM users WHERE id=?`).get(targetId);
-    if (!user || !user.f) return res.status(404).end();
+    const col = kind === 'photo' ? 'photo_path' : 'cv_path';
+    const user = must(await supabase.from('users').select(col).eq('id', targetId).maybeSingle());
+    if (!user || !user[col]) return res.status(404).end();
     const dir = kind === 'photo' ? 'photos' : 'cvs';
-    const filePath = path.join(uploadRoot, dir, path.basename(user.f));
+    const filePath = path.join(uploadRoot, dir, path.basename(user[col]));
     if (!fs.existsSync(filePath)) return res.status(404).end();
     res.sendFile(filePath);
   };
@@ -380,19 +371,23 @@ app.get('/files/cv/:userId', requireAuth, serveUserFile('cv'));
 // ============================================================
 // Admin
 // ============================================================
-app.get('/admin', requireAdmin, (req, res) => {
-  const pending = db.prepare("SELECT * FROM users WHERE status='pending' AND role='student' ORDER BY created_at").all();
-  const students = db.prepare("SELECT id,name,email,phone,city,status,photo_path,cv_path,created_at FROM users WHERE role='student' AND status!='pending' ORDER BY created_at DESC").all();
-  const jobs = db.prepare(`
-    SELECT j.*,
-      (SELECT COUNT(*) FROM applications a WHERE a.job_id=j.id AND a.status='interested') AS interested_count,
-      (SELECT COUNT(*) FROM applications a WHERE a.job_id=j.id AND a.status='assigned') AS assigned_count
-    FROM jobs j ORDER BY j.created_at DESC`).all();
+app.get('/admin', requireAdmin, async (req, res) => {
+  const [pendingRes, studentsRes, jobsRes, assignRes] = await Promise.all([
+    supabase.from('users').select('*')
+      .eq('status', 'pending').eq('role', 'student').order('created_at'),
+    supabase.from('users').select('id,name,email,phone,city,status,photo_path,cv_path,created_at')
+      .eq('role', 'student').neq('status', 'pending').order('created_at', { ascending: false }),
+    supabase.from('jobs_overview').select('*').order('created_at', { ascending: false }),
+    supabase.from('applications').select('id', { count: 'exact', head: true }).eq('status', 'assigned'),
+  ]);
+  const pending = must(pendingRes);
+  const students = must(studentsRes);
+  const jobs = must(jobsRes);
   const stats = {
     activeJobs: jobs.filter(j => j.active).length,
     pendingCount: pending.length,
     approvedStudents: students.filter(s => s.status === 'approved').length,
-    assignments: db.prepare("SELECT COUNT(*) c FROM applications WHERE status='assigned'").get().c,
+    assignments: assignRes.count ?? 0,
   };
   res.render('admin', { title: 'Dashboard – CleanTeam', pending, students, jobs, stats });
 });
@@ -402,42 +397,55 @@ app.get('/admin/board', requireAdmin, (req, res) => {
   res.render('board', { title: 'Vermittlung – CleanTeam' });
 });
 
-app.get('/api/admin/board', requireAdmin, (req, res) => {
-  const jobs = db.prepare('SELECT id,title,city,address,hourly_pay,schedule,category,max_students,active FROM jobs WHERE active=1 ORDER BY city,title').all();
-  const apps = db.prepare(`
-    SELECT a.id, a.job_id, a.student_id, a.status, u.name, u.city AS student_city, u.photo_path
-    FROM applications a JOIN users u ON u.id=a.student_id
-    WHERE u.status='approved'`).all();
+app.get('/api/admin/board', requireAdmin, async (req, res) => {
+  const jobs = must(await supabase.from('jobs')
+    .select('id,title,city,address,hourly_pay,schedule,category,max_students,active')
+    .eq('active', true).order('city').order('title'));
+  const apps = must(await supabase.from('applications')
+    .select('id,job_id,student_id,status,users!inner(name,city,photo_path,status)')
+    .eq('users.status', 'approved'));
   res.json({
     jobs,
     applications: apps.map(a => ({
       id: a.id, jobId: a.job_id, studentId: a.student_id, status: a.status,
-      name: a.name, studentCity: a.student_city, hasPhoto: !!a.photo_path,
+      name: a.users.name, studentCity: a.users.city, hasPhoto: !!a.users.photo_path,
     })),
   });
 });
 
-app.post('/api/admin/assign', requireAdmin, apiLimiter, (req, res) => {
+app.post('/api/admin/assign', requireAdmin, apiLimiter, async (req, res) => {
   const { jobId, studentId } = req.body;
-  const job = db.prepare('SELECT id, max_students FROM jobs WHERE id=? AND active=1').get(jobId);
+  const job = must(await supabase.from('jobs')
+    .select('id,title,address,schedule,hourly_pay,max_students')
+    .eq('id', jobId).eq('active', true).maybeSingle());
   if (!job) return res.status(404).json({ error: 'Einsatz nicht gefunden.' });
-  const assignedCount = db.prepare("SELECT COUNT(*) c FROM applications WHERE job_id=? AND status='assigned'").get(job.id).c;
-  if (assignedCount >= job.max_students) {
+
+  const { count: assignedCount } = await supabase.from('applications')
+    .select('id', { count: 'exact', head: true }).eq('job_id', job.id).eq('status', 'assigned');
+  if ((assignedCount ?? 0) >= job.max_students) {
     return res.status(409).json({ error: `Team ist voll (max. ${job.max_students}).` });
   }
-  const info = db.prepare(`
-    UPDATE applications SET status='assigned', assigned_at=datetime('now')
-    WHERE job_id=? AND student_id=? AND status='interested'`).run(jobId, studentId);
-  if (!info.changes) return res.status(404).json({ error: 'Keine offene Interessensmeldung gefunden.' });
+
+  const updated = must(await supabase.from('applications')
+    .update({ status: 'assigned', assigned_at: new Date().toISOString() })
+    .eq('job_id', jobId).eq('student_id', studentId).eq('status', 'interested')
+    .select('id'));
+  if (!updated.length) return res.status(404).json({ error: 'Keine offene Interessensmeldung gefunden.' });
+
+  const student = must(await supabase.from('users')
+    .select('name,email').eq('id', studentId).maybeSingle());
+  if (student) mailer.assigned(student, job);
+
   res.json({ ok: true });
 });
 
-app.post('/api/admin/unassign', requireAdmin, apiLimiter, (req, res) => {
+app.post('/api/admin/unassign', requireAdmin, apiLimiter, async (req, res) => {
   const { jobId, studentId } = req.body;
-  const info = db.prepare(`
-    UPDATE applications SET status='interested', assigned_at=NULL
-    WHERE job_id=? AND student_id=? AND status='assigned'`).run(jobId, studentId);
-  if (!info.changes) return res.status(404).json({ error: 'Zuweisung nicht gefunden.' });
+  const updated = must(await supabase.from('applications')
+    .update({ status: 'interested', assigned_at: null })
+    .eq('job_id', jobId).eq('student_id', studentId).eq('status', 'assigned')
+    .select('id'));
+  if (!updated.length) return res.status(404).json({ error: 'Zuweisung nicht gefunden.' });
   res.json({ ok: true });
 });
 
@@ -468,46 +476,53 @@ app.get('/api/admin/geocode', requireAdmin, apiLimiter, async (req, res) => {
   }
 });
 
-app.post('/admin/jobs', requireAdmin, (req, res) => {
+app.post('/admin/jobs', requireAdmin, async (req, res) => {
   const { title, description, category, city, address, lat, lng, hourly_pay, schedule, max_students, requirements } = req.body;
   if (!title || !city) {
     req.flash('error', 'Titel und Stadt sind Pflichtfelder.');
     return res.redirect('/admin');
   }
-  db.prepare(`INSERT INTO jobs (title,description,category,city,address,lat,lng,hourly_pay,schedule,max_students,requirements)
-              VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
-    .run(
-      String(title).trim(), String(description || '').trim(), String(category || 'Unterhaltsreinigung'),
-      String(city).trim(), String(address || '').trim(),
-      parseFloat(lat) || null, parseFloat(lng) || null,
-      Math.min(Math.max(parseFloat(hourly_pay) || 15, 12.82), 60),
-      String(schedule || '').trim(),
-      Math.min(Math.max(parseInt(max_students, 10) || 3, 1), 20),
-      String(requirements || '').trim()
-    );
+  must(await supabase.from('jobs').insert({
+    title: String(title).trim(),
+    description: String(description || '').trim(),
+    category: String(category || 'Unterhaltsreinigung'),
+    city: String(city).trim(),
+    address: String(address || '').trim(),
+    lat: parseFloat(lat) || null,
+    lng: parseFloat(lng) || null,
+    hourly_pay: Math.min(Math.max(parseFloat(hourly_pay) || 15, 12.82), 60),
+    schedule: String(schedule || '').trim(),
+    max_students: Math.min(Math.max(parseInt(max_students, 10) || 3, 1), 20),
+    requirements: String(requirements || '').trim(),
+  }));
   req.flash('success', 'Einsatz erstellt.');
   res.redirect('/admin');
 });
 
-app.post('/admin/jobs/:id/toggle', requireAdmin, (req, res) => {
-  db.prepare('UPDATE jobs SET active = 1 - active WHERE id=?').run(req.params.id);
+app.post('/admin/jobs/:id/toggle', requireAdmin, async (req, res) => {
+  const job = must(await supabase.from('jobs').select('id,active').eq('id', req.params.id).maybeSingle());
+  if (job) must(await supabase.from('jobs').update({ active: !job.active }).eq('id', job.id));
   res.redirect('/admin');
 });
 
-app.post('/admin/jobs/:id/delete', requireAdmin, (req, res) => {
-  db.prepare('DELETE FROM jobs WHERE id=?').run(req.params.id);
+app.post('/admin/jobs/:id/delete', requireAdmin, async (req, res) => {
+  must(await supabase.from('jobs').delete().eq('id', req.params.id));
   req.flash('success', 'Einsatz gelöscht.');
   res.redirect('/admin');
 });
 
-app.post('/admin/students/:id/approve', requireAdmin, (req, res) => {
-  db.prepare("UPDATE users SET status='approved' WHERE id=? AND role='student'").run(req.params.id);
+app.post('/admin/students/:id/approve', requireAdmin, async (req, res) => {
+  const updated = must(await supabase.from('users').update({ status: 'approved' })
+    .eq('id', req.params.id).eq('role', 'student').select('name,email'));
+  if (updated.length) mailer.profileApproved(updated[0], `${BASE_URL}/login`);
   req.flash('success', 'Profil freigeschaltet.');
   res.redirect('/admin');
 });
 
-app.post('/admin/students/:id/reject', requireAdmin, (req, res) => {
-  db.prepare("UPDATE users SET status='rejected' WHERE id=? AND role='student'").run(req.params.id);
+app.post('/admin/students/:id/reject', requireAdmin, async (req, res) => {
+  const updated = must(await supabase.from('users').update({ status: 'rejected' })
+    .eq('id', req.params.id).eq('role', 'student').select('name,email'));
+  if (updated.length) mailer.profileRejected(updated[0]);
   req.flash('success', 'Profil abgelehnt.');
   res.redirect('/admin');
 });
@@ -525,12 +540,20 @@ app.use((err, req, res, next) => {
   res.status(500).render('404', { title: 'Fehler – CleanTeam' });
 });
 
-const server = app.listen(PORT, () => {
-  console.log(`\nCleanTeam läuft: http://localhost:${PORT}  (${NODE_ENV})\n`);
-});
-
-for (const sig of ['SIGINT', 'SIGTERM']) {
-  process.on(sig, () => {
-    server.close(() => { db.close(); process.exit(0); });
+ensureAdmin()
+  .then(() => {
+    const server = app.listen(PORT, () => {
+      console.log(`\nCleanTeam läuft: http://localhost:${PORT}  (${NODE_ENV}, DB: Supabase)\n`);
+    });
+    for (const sig of ['SIGINT', 'SIGTERM']) {
+      process.on(sig, () => {
+        server.close(() => { sessionsDb.close(); process.exit(0); });
+      });
+    }
+  })
+  .catch(err => {
+    console.error('FATAL: Supabase nicht erreichbar oder Schema fehlt.');
+    console.error('       Bitte Migration ausführen (npm run migrate oder SQL-Editor, siehe db/README.md).');
+    console.error(`       Details: ${err.message}`);
+    process.exit(1);
   });
-}
