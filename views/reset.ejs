@@ -1,0 +1,21 @@
+<%- include('partials/header') %>
+
+<div class="auth-shell">
+  <div class="auth-card reveal visible">
+    <h1>Neues Passwort festlegen</h1>
+    <p class="sub">Wähle ein neues Passwort mit mindestens 8 Zeichen.</p>
+    <form action="/reset/<%= token %>" method="post">
+      <div class="field">
+        <label for="password">Neues Passwort</label>
+        <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password" autofocus>
+      </div>
+      <div class="field">
+        <label for="confirmPassword">Passwort wiederholen</label>
+        <input type="password" id="confirmPassword" name="confirmPassword" required minlength="8" autocomplete="new-password">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:0.6rem">Passwort speichern</button>
+    </form>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

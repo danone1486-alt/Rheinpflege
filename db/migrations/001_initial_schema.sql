@@ -5,7 +5,7 @@
 --   Tabellen users, jobs, applications; View jobs_overview mit Interessenten-/
 --   Zuweisungs-Zählern; RLS aktiviert (kein Policy-Zugriff für anon — Zugriff
 --   erfolgt ausschließlich serverseitig über den Secret Key).
--- Status: offen
+-- Status: ausgeführt am 2026-08-04 (npm run migrate)
 
 -- Case-insensitive E-Mails (Ersatz für SQLite COLLATE NOCASE)
 create extension if not exists citext;

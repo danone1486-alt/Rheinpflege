@@ -7,7 +7,7 @@
 --   connect-pg-simple erwartet (table.sql des Pakets). RLS aktiviert, damit
 --   die Tabelle nicht über PostgREST (Publishable Key) lesbar ist — der
 --   Zugriff läuft direkt über die Postgres-Verbindung (SUPABASE_DB_URL).
--- Status: offen
+-- Status: ausgeführt am 2026-08-04 (npm run migrate)
 
 create table public.session (
   sid    varchar not null primary key,

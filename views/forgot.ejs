@@ -1,0 +1,20 @@
+<%- include('partials/header') %>
+
+<div class="auth-shell">
+  <div class="auth-card reveal visible">
+    <h1>Passwort vergessen?</h1>
+    <p class="sub">Gib deine E-Mail-Adresse an — wir schicken dir einen Link zum Zurücksetzen.</p>
+    <form action="/forgot" method="post">
+      <div class="field">
+        <label for="email">E-Mail</label>
+        <input type="email" id="email" name="email" required autocomplete="email" autofocus>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:0.6rem">Link anfordern</button>
+    </form>
+    <p style="text-align:center; margin-top:1.4rem; font-size:0.9rem; color:var(--text-secondary)">
+      Doch wieder eingefallen? <a href="/login">Zur Anmeldung</a>
+    </p>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

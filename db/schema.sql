@@ -1,26 +1,29 @@
 -- ============================================================
 -- CleanTeam / Rheinpflege — Aktueller DB-Gesamtstand (Supabase)
 -- Projekt: https://uxrfieqeppvxugsivkyq.supabase.co
--- Stand: 2026-08-04 (nach Migration 002)
+-- Stand: 2026-08-04 (nach Migration 003)
 -- ============================================================
 -- Dieses File spiegelt immer den aktuellen Stand der Datenbank wider.
 -- Details zur Pflege: siehe db/README.md
 
 create extension if not exists citext;
 
--- users — Studierende & Admin (Vermittler)
+-- users — Profile für Studierende & Admin (Vermittler)
+-- Passwörter verwaltet Supabase Auth (auth.users); Verknüpfung über auth_id
 create table public.users (
-  id          bigint generated always as identity primary key,
-  name        text not null,
-  email       citext not null unique,
-  phone       text,
-  password    text not null,                 -- bcrypt-Hash
-  role        text not null default 'student' check (role in ('student','admin')),
-  status      text not null default 'pending' check (status in ('pending','approved','rejected')),
-  city        text,
-  photo_path  text,
-  cv_path     text,
-  created_at  timestamptz not null default now()
+  id                  bigint generated always as identity primary key,
+  name                text not null,
+  email               citext not null unique,
+  phone               text,
+  role                text not null default 'student' check (role in ('student','admin')),
+  status              text not null default 'pending' check (status in ('pending','approved','rejected')),
+  city                text,
+  photo_path          text,
+  cv_path             text,
+  auth_id             uuid unique references auth.users(id) on delete cascade,
+  reset_token_hash    text,        -- sha256 des Passwort-Reset-Tokens (Versand via Brevo)
+  reset_token_expires timestamptz,
+  created_at          timestamptz not null default now()
 );
 
 -- jobs — Einsätze

@@ -12,7 +12,12 @@ Vermittlungsplattform: Studierende reinigen für Pflege- und Senioreneinrichtung
   Deployment auf **Vercel** (Serverless — server.js exportiert die App, kein listen())
 - **Start:** `npm run dev` (watch) bzw. `npm start` — Standardport **3201**
 - **Struktur:**
-  - `server.js` — kompletter Server inkl. Routen, Auth (Sessions + bcrypt), Uploads (multer)
+  - `server.js` — kompletter Server inkl. Routen und Uploads (multer).
+    Anmeldung über **Supabase Auth** (signInWithPassword / admin.createUser);
+    `public.users` ist reine Profil-Tabelle (auth_id → auth.users). Passwort-Reset:
+    eigener Token-Flow (`/forgot`, `/reset/:token`), Mail via Brevo, Passwort
+    setzt `auth.admin.updateUserById`. Express-Session bleibt für den Login-Zustand
+    (SESSION_SECRET weiterhin Pflicht).
   - `lib/supabase.js` — serverseitiger Supabase-Client (Secret Key)
   - `lib/mailer.js` — Brevo-Mailversand (fire-and-forget; ohne API-Key nur Logging)
   - `scripts/migrate.js` — Migrations-Runner (`npm run migrate`, braucht `SUPABASE_DB_URL`)

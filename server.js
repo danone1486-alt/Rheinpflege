@@ -4,7 +4,6 @@ const express = require('express');
 const session = require('express-session');
 const PgSession = require('connect-pg-simple')(session);
 const { Pool } = require('pg');
-const bcrypt = require('bcryptjs');
 const flash = require('connect-flash');
 const multer = require('multer');
 const helmet = require('helmet');
@@ -13,7 +12,7 @@ const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 
-const supabase = require('./lib/supabase');
+const { supabase, supabaseAuth } = require('./lib/supabase');
 const mailer = require('./lib/mailer');
 
 const app = express();
@@ -55,25 +54,56 @@ function must({ data, error }) {
   return data;
 }
 
-// Admin-Konto anlegen bzw. Passwort aus .env synchronisieren
+// Admin-Konto (Supabase Auth + Profil) anlegen bzw. Passwort aus .env synchronisieren
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@cleanteam.local';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+
+async function findAuthUserByEmail(email) {
+  const { data, error } = await supabase.auth.admin.listUsers({ page: 1, perPage: 200 });
+  if (error) throw new Error(`Supabase Auth: ${error.message}`);
+  return data.users.find(u => (u.email || '').toLowerCase() === email.toLowerCase()) || null;
+}
+
 async function ensureAdmin() {
-  const existing = must(await supabase.from('users')
-    .select('id').eq('role', 'admin').eq('email', ADMIN_EMAIL).maybeSingle());
-  if (!existing) {
-    const pw = ADMIN_PASSWORD || crypto.randomBytes(9).toString('base64url');
-    must(await supabase.from('users').insert({
-      name: 'Administrator', email: ADMIN_EMAIL,
-      password: bcrypt.hashSync(pw, 12), role: 'admin', status: 'approved',
-    }));
+  const profile = must(await supabase.from('users')
+    .select('id,auth_id').eq('role', 'admin').eq('email', ADMIN_EMAIL).maybeSingle());
+
+  if (profile?.auth_id) {
+    if (ADMIN_PASSWORD) {
+      const { error } = await supabase.auth.admin.updateUserById(profile.auth_id, { password: ADMIN_PASSWORD });
+      if (error) throw new Error(`Supabase Auth: ${error.message}`);
+    }
+    return;
+  }
+
+  // Auth-Konto anlegen oder vorhandenes übernehmen
+  const pw = ADMIN_PASSWORD || crypto.randomBytes(9).toString('base64url');
+  let authId;
+  const { data: created, error: createError } = await supabase.auth.admin.createUser({
+    email: ADMIN_EMAIL, password: pw, email_confirm: true,
+  });
+  if (!createError) {
+    authId = created.user.id;
     if (!ADMIN_PASSWORD) {
       console.log(`\n>>> Admin-Konto angelegt: ${ADMIN_EMAIL} / ${pw}`);
       console.log('>>> Bitte ADMIN_PASSWORD in .env setzen und Passwort ändern!\n');
     }
-  } else if (ADMIN_PASSWORD) {
-    must(await supabase.from('users')
-      .update({ password: bcrypt.hashSync(ADMIN_PASSWORD, 12) }).eq('id', existing.id));
+  } else {
+    const existing = await findAuthUserByEmail(ADMIN_EMAIL);
+    if (!existing) throw new Error(`Supabase Auth: ${createError.message}`);
+    authId = existing.id;
+    if (ADMIN_PASSWORD) {
+      const { error } = await supabase.auth.admin.updateUserById(authId, { password: ADMIN_PASSWORD });
+      if (error) throw new Error(`Supabase Auth: ${error.message}`);
+    }
+  }
+
+  if (profile) {
+    must(await supabase.from('users').update({ auth_id: authId }).eq('id', profile.id));
+  } else {
+    must(await supabase.from('users').insert({
+      name: 'Administrator', email: ADMIN_EMAIL, role: 'admin', status: 'approved', auth_id: authId,
+    }));
   }
 }
 
@@ -213,10 +243,13 @@ app.get('/login', (req, res) => {
 app.post('/login', authLimiter, async (req, res) => {
   const email = String(req.body.email || '').trim();
   const password = String(req.body.password || '');
-  const user = must(await supabase.from('users').select('*').eq('email', email).maybeSingle());
-  // Immer vergleichen (Timing), generische Fehlermeldung (kein User-Enumeration)
-  const ok = user && bcrypt.compareSync(password, user.password);
-  if (!ok) {
+  // Passwort-Prüfung über den separaten Auth-Client (siehe lib/supabase.js);
+  // generische Fehlermeldung (kein User-Enumeration)
+  const { data: auth, error: authError } = await supabaseAuth.auth.signInWithPassword({ email, password });
+  const user = auth?.user
+    ? must(await supabase.from('users').select('*').eq('auth_id', auth.user.id).maybeSingle())
+    : null;
+  if (authError || !user) {
     req.flash('error', 'E-Mail oder Passwort ist falsch.');
     return res.redirect('/login');
   }
@@ -275,13 +308,25 @@ app.post('/register', authLimiter, (req, res) => {
       return res.redirect('/register');
     }
     try {
-      const hashed = await bcrypt.hash(password, 12);
+      // 1) Auth-Konto bei Supabase (verwaltet das Passwort)
+      const { data: created, error: authError } = await supabase.auth.admin.createUser({
+        email, password, email_confirm: true, user_metadata: { name },
+      });
+      if (authError) {
+        cleanup();
+        req.flash('error', authError.code === 'email_exists' || /already/i.test(authError.message)
+          ? 'Diese E-Mail-Adresse ist bereits registriert.'
+          : 'Registrierung fehlgeschlagen. Bitte versuche es erneut.');
+        return res.redirect('/register');
+      }
+      // 2) Profil anlegen — schlägt es fehl, Auth-Konto wieder entfernen
       const photo = req.files?.photo?.[0]?.filename || null;
       const cv = req.files?.cv?.[0]?.filename || null;
       const { error } = await supabase.from('users').insert({
-        name, email, phone, city, password: hashed, photo_path: photo, cv_path: cv,
+        name, email, phone, city, photo_path: photo, cv_path: cv, auth_id: created.user.id,
       });
       if (error) {
+        await supabase.auth.admin.deleteUser(created.user.id).catch(() => {});
         cleanup();
         req.flash('error', error.code === '23505'
           ? 'Diese E-Mail-Adresse ist bereits registriert.'
@@ -303,6 +348,82 @@ app.post('/register', authLimiter, (req, res) => {
 
 app.post('/logout', (req, res) => {
   req.session.destroy(() => res.redirect('/'));
+});
+
+// ============================================================
+// Passwort vergessen / zurücksetzen
+// Eigener Token-Flow (Versand über Brevo), Passwort setzt Supabase Auth
+// ============================================================
+const sha256 = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+
+async function findValidResetUser(token) {
+  const user = must(await supabase.from('users')
+    .select('id,auth_id,reset_token_expires')
+    .eq('reset_token_hash', sha256(token)).maybeSingle());
+  if (!user || !user.auth_id) return null;
+  if (!user.reset_token_expires || new Date(user.reset_token_expires) < new Date()) return null;
+  return user;
+}
+
+app.get('/forgot', (req, res) => {
+  if (req.session.userId) return res.redirect('/jobs');
+  res.render('forgot', { title: 'Passwort vergessen – CleanTeam' });
+});
+
+app.post('/forgot', authLimiter, async (req, res) => {
+  const email = String(req.body.email || '').trim();
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    const user = must(await supabase.from('users')
+      .select('id,name,email,auth_id').eq('email', email).maybeSingle());
+    if (user?.auth_id) {
+      const token = crypto.randomBytes(32).toString('base64url');
+      must(await supabase.from('users').update({
+        reset_token_hash: sha256(token),
+        reset_token_expires: new Date(Date.now() + 60 * 60 * 1000).toISOString(), // 1 Stunde
+      }).eq('id', user.id));
+      mailer.passwordReset(user, `${BASE_URL}/reset/${token}`);
+    }
+  }
+  // Immer gleiche Antwort (kein User-Enumeration)
+  req.flash('success', 'Falls ein Konto mit dieser E-Mail existiert, haben wir dir einen Link zum Zurücksetzen geschickt.');
+  res.redirect('/login');
+});
+
+app.get('/reset/:token', async (req, res) => {
+  const user = await findValidResetUser(req.params.token);
+  if (!user) {
+    req.flash('error', 'Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.');
+    return res.redirect('/forgot');
+  }
+  res.render('reset', { title: 'Neues Passwort – CleanTeam', token: req.params.token });
+});
+
+app.post('/reset/:token', authLimiter, async (req, res) => {
+  const user = await findValidResetUser(req.params.token);
+  if (!user) {
+    req.flash('error', 'Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.');
+    return res.redirect('/forgot');
+  }
+  const password = String(req.body.password || '');
+  const confirm = String(req.body.confirmPassword || '');
+  if (password.length < 8) {
+    req.flash('error', 'Das Passwort muss mindestens 8 Zeichen lang sein.');
+    return res.redirect(`/reset/${req.params.token}`);
+  }
+  if (password !== confirm) {
+    req.flash('error', 'Die Passwörter stimmen nicht überein.');
+    return res.redirect(`/reset/${req.params.token}`);
+  }
+  const { error } = await supabase.auth.admin.updateUserById(user.auth_id, { password });
+  if (error) {
+    req.flash('error', 'Passwort konnte nicht geändert werden. Bitte versuche es erneut.');
+    return res.redirect(`/reset/${req.params.token}`);
+  }
+  must(await supabase.from('users').update({
+    reset_token_hash: null, reset_token_expires: null,
+  }).eq('id', user.id));
+  req.flash('success', 'Passwort geändert — du kannst dich jetzt anmelden.');
+  res.redirect('/login');
 });
 
 // ============================================================
