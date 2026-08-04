@@ -2,7 +2,7 @@ require('dotenv').config();
 
 const express = require('express');
 const session = require('express-session');
-const PgSession = require('connect-pg-simple').default;
+const PgSession = require('connect-pg-simple')(session);
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const flash = require('connect-flash');
@@ -37,9 +37,16 @@ const sessionSecret = SECRET || crypto.randomBytes(32).toString('hex');
 // Schema & Migrationen: db/ (siehe AGENTS.md — DB-Richtlinie)
 // Sessions: PostgreSQL via connect-pg-simple (persistent, Vercel-kompatibel)
 // ============================================================
+if (!process.env.SUPABASE_DB_URL) {
+  console.error('FATAL: SUPABASE_DB_URL fehlt in .env (Sessions & Migrationen).');
+  console.error('       Supabase Dashboard -> Connect -> Session pooler -> URI (inkl. DB-Passwort).');
+  process.exit(1);
+}
+// Supabase-Pooler verlangt immer TLS
 const pgPool = new Pool({
   connectionString: process.env.SUPABASE_DB_URL,
-  ssl: IS_PROD ? { rejectUnauthorized: false } : false,
+  ssl: { rejectUnauthorized: false },
+  max: process.env.VERCEL ? 1 : 10, // Serverless: 1 Verbindung pro Instanz
 });
 
 // Supabase-Ergebnis auspacken oder Fehler werfen (Express 5 fängt async-Fehler)
@@ -73,7 +80,11 @@ async function ensureAdmin() {
 // ============================================================
 // Uploads – NICHT öffentlich, Auslieferung nur über Auth-Routen
 // ============================================================
-const uploadRoot = path.join(__dirname, 'uploads');
+// Vercel: Dateisystem ist read-only, nur /tmp beschreibbar (Dateien dort NICHT
+// persistent — dauerhafte Lösung: Supabase Storage, siehe AGENTS.md/offene Punkte)
+const uploadRoot = process.env.VERCEL
+  ? path.join('/tmp', 'uploads')
+  : path.join(__dirname, 'uploads');
 fs.mkdirSync(path.join(uploadRoot, 'photos'), { recursive: true });
 fs.mkdirSync(path.join(uploadRoot, 'cvs'), { recursive: true });
 
@@ -153,6 +164,16 @@ app.use((req, res, next) => {
   res.locals.path = req.path;
   next();
 });
+
+// Admin-Bootstrap genau einmal pro Instanz (Serverless: beim ersten Request)
+let bootstrapPromise = null;
+function bootstrap() {
+  if (!bootstrapPromise) {
+    bootstrapPromise = ensureAdmin().catch(err => { bootstrapPromise = null; throw err; });
+  }
+  return bootstrapPromise;
+}
+app.use((req, res, next) => { bootstrap().then(() => next(), next); });
 
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
 const apiLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
@@ -540,20 +561,25 @@ app.use((err, req, res, next) => {
   res.status(500).render('404', { title: 'Fehler – CleanTeam' });
 });
 
-ensureAdmin()
-  .then(() => {
-    const server = app.listen(PORT, () => {
-      console.log(`\nCleanTeam läuft: http://localhost:${PORT}  (${NODE_ENV}, DB: Supabase, Sessions: PostgreSQL)\n`);
-    });
-    for (const sig of ['SIGINT', 'SIGTERM']) {
-      process.on(sig, () => {
-        server.close(() => { pgPool.end(); process.exit(0); });
+if (process.env.VERCEL) {
+  // Serverless: Vercel ruft die App pro Request auf — KEIN listen()
+  module.exports = app;
+} else {
+  bootstrap()
+    .then(() => {
+      const server = app.listen(PORT, () => {
+        console.log(`\nCleanTeam läuft: http://localhost:${PORT}  (${NODE_ENV}, DB: Supabase, Sessions: PostgreSQL)\n`);
       });
-    }
-  })
-  .catch(err => {
-    console.error('FATAL: Supabase nicht erreichbar oder Schema fehlt.');
-    console.error('       Bitte Migration ausführen (npm run migrate oder SQL-Editor, siehe db/README.md).');
-    console.error(`       Details: ${err.message}`);
-    process.exit(1);
-  });
+      for (const sig of ['SIGINT', 'SIGTERM']) {
+        process.on(sig, () => {
+          server.close(() => { pgPool.end(); process.exit(0); });
+        });
+      }
+    })
+    .catch(err => {
+      console.error('FATAL: Supabase nicht erreichbar oder Schema fehlt.');
+      console.error('       Bitte Migration ausführen (npm run migrate oder SQL-Editor, siehe db/README.md).');
+      console.error(`       Details: ${err.message}`);
+      process.exit(1);
+    });
+}

@@ -1,8 +1,6 @@
 {
   "buildCommand": "npm install && npm run migrate",
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/server.js" },
-    { "source": "/files/(.*)", "destination": "/server.js" },
-    { "source": "/.*", "destination": "/server.js" }
+    { "source": "/(.*)", "destination": "/server.js" }
   ]
 }

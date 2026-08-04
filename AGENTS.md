@@ -8,7 +8,8 @@ Diese Datei ist die verbindliche Quelle („Soul/Harness") — bei Widersprüche
 Vermittlungsplattform: Studierende reinigen für Pflege- und Senioreneinrichtungen.
 
 - **Stack:** Node.js (>=18), Express 5, EJS-Views, **Supabase (Postgres)** als Datenbank,
-  **Brevo** für Transaktions-E-Mails, lokale SQLite nur noch für Sessions
+  **Brevo** für Transaktions-E-Mails, Sessions in Postgres (connect-pg-simple),
+  Deployment auf **Vercel** (Serverless — server.js exportiert die App, kein listen())
 - **Start:** `npm run dev` (watch) bzw. `npm start` — Standardport **3201**
 - **Struktur:**
   - `server.js` — kompletter Server inkl. Routen, Auth (Sessions + bcrypt), Uploads (multer)
@@ -18,8 +19,8 @@ Vermittlungsplattform: Studierende reinigen für Pflege- und Senioreneinrichtung
   - `views/` — EJS-Templates
   - `public/` — statische Assets
   - `db/` — DB-Protokoll (Migrationen + Schema, siehe unten)
-  - `data/` — lokale Session-DB (`sessions.db`, nicht committen)
-  - `uploads/` — hochgeladene Dateien (lokal; nicht committen)
+  - `uploads/` — hochgeladene Dateien (lokal; auf Vercel /tmp = NICHT persistent,
+    Umzug auf Supabase Storage ist offen; nicht committen)
 
 ## Datenbank-Richtlinie (verbindlich)
 
@@ -45,7 +46,7 @@ Vermittlungsplattform: Studierende reinigen für Pflege- und Senioreneinrichtung
 - Migrationen ausführen: `npm run migrate` (braucht `SUPABASE_DB_URL` in `.env`)
   oder das Skript aus `db/migrations/` im Supabase SQL-Editor ausführen —
   danach den Status-Kommentar im Skript auf „ausgeführt" setzen.
-- **Sessions** liegen bewusst lokal in `data/sessions.db` (better-sqlite3), nicht in Supabase.
+- **Sessions** liegen in Supabase (`session`-Tabelle, connect-pg-simple über `SUPABASE_DB_URL`).
 - **Uploads** (Fotos/CVs) liegen lokal in `uploads/`; Umzug auf Supabase Storage ist offen.
 
 ## Umgebung & Secrets

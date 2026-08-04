@@ -1,7 +1,7 @@
 -- ============================================================
 -- CleanTeam / Rheinpflege — Aktueller DB-Gesamtstand (Supabase)
 -- Projekt: https://uxrfieqeppvxugsivkyq.supabase.co
--- Stand: 2026-08-04 (nach Migration 001)
+-- Stand: 2026-08-04 (nach Migration 002)
 -- ============================================================
 -- Dieses File spiegelt immer den aktuellen Stand der Datenbank wider.
 -- Details zur Pflege: siehe db/README.md
@@ -69,6 +69,17 @@ alter table public.users        enable row level security;
 alter table public.jobs         enable row level security;
 alter table public.applications enable row level security;
 
+-- Express-Sessions (connect-pg-simple, Zugriff direkt über SUPABASE_DB_URL,
+-- nicht über PostgREST — RLS hält die Tabelle für API-Keys dicht)
+create table public.session (
+  sid    varchar not null primary key,
+  sess   json not null,
+  expire timestamp(6) not null
+);
+
+create index idx_session_expire on public.session (expire);
+
+alter table public.session enable row level security;
+
 -- Hinweis: Das Admin-Konto wird beim Serverstart aus .env (ADMIN_EMAIL/ADMIN_PASSWORD)
 -- angelegt bzw. synchronisiert (kein Seed-Skript nötig).
--- Sessions liegen bewusst NICHT in Supabase, sondern lokal (data/sessions.db).
