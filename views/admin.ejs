@@ -7,6 +7,8 @@
   </div>
 
   <div class="stat-tiles">
+    <div class="stat-tile"><div class="v" style="color:<%= stats.newLeads > 0 ? 'var(--warning)' : 'inherit' %>"><%= stats.newLeads %></div><div class="l">Neue Anfragen</div></div>
+    <div class="stat-tile"><div class="v"><%= stats.activeCustomers %></div><div class="l">Aktive Kunden</div></div>
     <div class="stat-tile"><div class="v"><%= stats.activeJobs %></div><div class="l">Aktive Einsätze</div></div>
     <div class="stat-tile"><div class="v" style="color:<%= stats.pendingCount > 0 ? 'var(--warning)' : 'inherit' %>"><%= stats.pendingCount %></div><div class="l">Offene Bewerbungen</div></div>
     <div class="stat-tile"><div class="v"><%= stats.approvedStudents %></div><div class="l">Freigeschaltete Studierende</div></div>
@@ -14,14 +16,160 @@
   </div>
 
   <div class="admin-tabs">
-    <button class="admin-tab active" data-tab="pending">Bewerbungen <% if (stats.pendingCount) { %>(<%= stats.pendingCount %>)<% } %></button>
+    <button class="admin-tab active" data-tab="leads">Anfragen <% if (stats.newLeads) { %>(<%= stats.newLeads %>)<% } %></button>
+    <button class="admin-tab" data-tab="customers">Kunden</button>
+    <button class="admin-tab" data-tab="pending">Bewerbungen <% if (stats.pendingCount) { %>(<%= stats.pendingCount %>)<% } %></button>
     <button class="admin-tab" data-tab="jobs">Einsätze</button>
     <button class="admin-tab" data-tab="newjob">+ Neuer Einsatz</button>
     <button class="admin-tab" data-tab="students">Studierende</button>
+    <button class="admin-tab" data-tab="cities">Städte</button>
+  </div>
+
+  <!-- ===== Kundenanfragen (Leads) ===== -->
+  <div class="tab-panel active" id="tab-leads">
+    <% if (leads.length === 0) { %>
+      <div class="empty-state"><div class="glyph"><svg class="ico"><use href="#i-phone"/></svg></div><p>Noch keine Anfragen. Der Kunden-Funnel läuft unter <a href="/hilfe">/hilfe</a>.</p></div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="clean">
+          <thead><tr><th>Name</th><th>Kontakt</th><th>Stadt</th><th>Bedarf</th><th>PG</th><th>Eingegangen</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <% for (const l of leads) { %>
+              <tr>
+                <td><strong><%= l.name %></strong><% if (l.message) { %><br><span style="font-size:0.8rem; color:var(--text-tertiary)"><%= l.message.slice(0, 80) %><%= l.message.length > 80 ? '…' : '' %></span><% } %></td>
+                <td style="font-size:0.85rem"><%= l.phone %><br><span style="color:var(--text-tertiary)"><%= l.email || '—' %></span></td>
+                <td><span class="tag tag-city"><%= l.city %></span></td>
+                <td>
+                  <div class="job-meta"><% for (const n of l.needs) { %><span class="tag"><%= n %></span><% } %><% if (!l.needs.length) { %>—<% } %></div>
+                </td>
+                <td><%= l.care_level || '—' %></td>
+                <td style="font-size:0.85rem; color:var(--text-tertiary)"><%= l.created_at.slice(0, 10) %></td>
+                <td>
+                  <% if (l.status === 'new') { %><span class="badge-status badge-pending">Neu</span>
+                  <% } else if (l.status === 'contacted') { %><span class="badge-status badge-contacted">Kontaktiert</span>
+                  <% } else if (l.status === 'won') { %><span class="badge-status badge-approved">Gewonnen</span>
+                  <% } else { %><span class="badge-status badge-rejected">Verloren</span><% } %>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <% if (l.status === 'new') { %>
+                      <form action="/admin/leads/<%= l.id %>/status" method="post"><input type="hidden" name="status" value="contacted"><button class="btn btn-quiet btn-sm">Kontaktiert</button></form>
+                    <% } %>
+                    <% if (l.status === 'new' || l.status === 'contacted') { %>
+                      <form action="/admin/leads/<%= l.id %>/convert" method="post"><button class="btn btn-success btn-sm">Kunde anlegen</button></form>
+                      <form action="/admin/leads/<%= l.id %>/status" method="post"><input type="hidden" name="status" value="lost"><button class="btn btn-danger btn-sm">Verloren</button></form>
+                    <% } %>
+                  </div>
+                </td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+
+  <!-- ===== Kunden ===== -->
+  <div class="tab-panel" id="tab-customers">
+    <% if (customers.length === 0) { %>
+      <div class="empty-state"><div class="glyph"><svg class="ico"><use href="#i-heart"/></svg></div><p>Noch keine Kunden — gewonnene Anfragen landen hier.</p></div>
+    <% } else { %>
+      <div class="table-wrap" style="margin-bottom:2rem">
+        <table class="clean">
+          <thead><tr><th>Kunde</th><th>Kontakt</th><th>Stadt</th><th>Adresse (intern)</th><th>PG</th><th>Budget/Monat</th><th>Bedarf</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <% for (const c of customers) { %>
+              <tr>
+                <td><strong><%= c.name %></strong><br><span style="font-size:0.8rem; color:var(--text-tertiary)"><%= c.kind === 'einrichtung' ? 'Einrichtung' : 'Privat' %></span></td>
+                <td style="font-size:0.85rem"><%= c.phone || '—' %><br><span style="color:var(--text-tertiary)"><%= c.email || '—' %></span></td>
+                <td><span class="tag tag-city"><%= c.city %></span></td>
+                <td style="font-size:0.85rem; color:var(--text-secondary)"><%= c.address || '—' %></td>
+                <td><%= c.care_level || '—' %></td>
+                <td><%= c.budget_monthly ? Number(c.budget_monthly).toFixed(2).replace('.', ',') + ' €' : '—' %></td>
+                <td><div class="job-meta"><% for (const n of c.needs) { %><span class="tag"><%= n %></span><% } %><% if (!c.needs.length) { %>—<% } %></div></td>
+                <td>
+                  <% if (c.active) { %><span class="badge-status badge-approved">Aktiv</span>
+                  <% } else { %><span class="badge-status badge-rejected">Inaktiv</span><% } %>
+                </td>
+                <td>
+                  <form action="/admin/customers/<%= c.id %>/toggle" method="post"><button class="btn btn-quiet btn-sm"><%= c.active ? 'Deaktivieren' : 'Aktivieren' %></button></form>
+                </td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+
+    <div class="card" style="max-width:680px">
+      <h3 style="margin-bottom:1.2rem">Neuen Kunden anlegen</h3>
+      <form action="/admin/customers" method="post">
+        <div class="field-row">
+          <div class="field">
+            <label for="cName">Name *</label>
+            <input type="text" id="cName" name="name" required placeholder="Name / Einrichtung">
+          </div>
+          <div class="field">
+            <label for="cKind">Art</label>
+            <select id="cKind" name="kind">
+              <option value="privat">Privatperson</option>
+              <option value="einrichtung">Einrichtung</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="cPhone">Telefon</label>
+            <input type="tel" id="cPhone" name="phone">
+          </div>
+          <div class="field">
+            <label for="cEmail">E-Mail</label>
+            <input type="email" id="cEmail" name="email">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="cCity">Stadt *</label>
+            <input type="text" id="cCity" name="city" required placeholder="Koblenz">
+          </div>
+          <div class="field">
+            <label for="cAddress">Adresse (intern)</label>
+            <input type="text" id="cAddress" name="address" placeholder="Straße Hausnr., PLZ Ort">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="cGrad">Pflegegrad</label>
+            <select id="cGrad" name="care_level">
+              <option value="">Keiner</option>
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+              <option value="4">4</option><option value="5">5</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cBudget">Budget/Monat (€)</label>
+            <input type="number" id="cBudget" name="budget_monthly" step="0.01" min="0" placeholder="131,00">
+          </div>
+        </div>
+        <div class="field">
+          <label>Bedarf</label>
+          <div class="calc-needs">
+            <% for (const n of needOptions) { %>
+              <label class="chip chip-check"><input type="checkbox" name="needs" value="<%= n %>"> <%= n %></label>
+            <% } %>
+          </div>
+        </div>
+        <div class="field">
+          <label for="cNotes">Notizen</label>
+          <textarea id="cNotes" name="notes" placeholder="Wunschzeiten, Haustiere, Besonderheiten …"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Kunde anlegen</button>
+      </form>
+    </div>
   </div>
 
   <!-- ===== Bewerbungen ===== -->
-  <div class="tab-panel active" id="tab-pending">
+  <div class="tab-panel" id="tab-pending">
     <% if (pending.length === 0) { %>
       <div class="empty-state"><div class="glyph"><svg class="ico"><use href="#i-check"/></svg></div><p>Keine offenen Bewerbungen.</p></div>
     <% } else { %>
@@ -183,6 +331,46 @@
         </table>
       </div>
     <% } %>
+  </div>
+
+  <!-- ===== Städte ===== -->
+  <div class="tab-panel" id="tab-cities">
+    <div class="table-wrap" style="margin-bottom:2rem; max-width:680px">
+      <table class="clean">
+        <thead><tr><th>Stadt</th><th>Slug</th><th>Hochschulstadt</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <% for (const c of cities) { %>
+            <tr>
+              <td><strong><%= c.name %></strong></td>
+              <td style="font-size:0.85rem; color:var(--text-tertiary)">/staedte/<%= c.slug %></td>
+              <td><%= c.is_university_city ? 'Ja' : '—' %></td>
+              <td>
+                <% if (c.active) { %><span class="badge-status badge-approved">Aktiv</span>
+                <% } else { %><span class="badge-status badge-rejected">Inaktiv</span><% } %>
+              </td>
+              <td>
+                <form action="/admin/cities/<%= c.id %>/toggle" method="post"><button class="btn btn-quiet btn-sm"><%= c.active ? 'Deaktivieren' : 'Aktivieren' %></button></form>
+              </td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card" style="max-width:480px">
+      <h3 style="margin-bottom:1.2rem">Neue Stadt anlegen</h3>
+      <form action="/admin/cities" method="post">
+        <div class="field">
+          <label for="cityName">Stadtname</label>
+          <input type="text" id="cityName" name="name" required placeholder="z. B. Trier">
+        </div>
+        <div class="field">
+          <label class="chip chip-check" style="display:inline-flex"><input type="checkbox" name="is_university_city"> Hochschulstadt (viele Studierende)</label>
+          <div class="hint">Hochschulstandorte sind unser Expansions-Kriterium — dort gibt es genug Helfer.</div>
+        </div>
+        <button type="submit" class="btn btn-primary">Stadt anlegen</button>
+      </form>
+    </div>
   </div>
 </div>
 

@@ -1,0 +1,67 @@
+<%- include('partials/header') %>
+
+<section class="hero">
+  <div class="aura aura-1"></div>
+  <div class="aura aura-2"></div>
+
+  <span class="hero-eyebrow pop-in"><svg class="ico"><use href="#i-pin"/></svg> <%= city.name %></span>
+
+  <h1>
+    <span class="mask-line"><span class="line">Alltagshilfe &amp; Reinigung</span></span>
+    <span class="mask-line"><span class="line line-d2 grad">in <%= city.name %>.</span></span>
+  </h1>
+
+  <p class="lead fade-up">
+    Geprüfte Studierende aus <%= city.name %> und Umgebung unterstützen Sie zuhause
+    oder Ihre Einrichtung — persönlich vermittelt, fair bezahlt.
+  </p>
+
+  <div class="hero-actions fade-up fade-up-d2">
+    <a href="/hilfe#anfrage" class="btn btn-primary btn-lg">Hilfe anfragen</a>
+    <a href="/register" class="btn btn-ghost btn-lg">Als Student:in bewerben</a>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="stats-band">
+      <div class="stat reveal"><div class="num" data-count="<%= studentCount %>"><%= studentCount %></div><div class="label">Geprüfte Helfer in <%= city.name %></div></div>
+      <div class="stat reveal reveal-d1"><div class="num" data-count="<%= jobCount %>"><%= jobCount %></div><div class="label">Aktive Einsätze</div></div>
+      <div class="stat reveal reveal-d2"><div class="num">24<small style="font-size:0.5em">h</small></div><div class="label">Rückruf-Garantie</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="grid-2">
+      <div class="card card-hover reveal">
+        <div class="icon"><svg class="ico"><use href="#i-heart"/></svg></div>
+        <h3>Für Sie oder Ihre Angehörigen</h3>
+        <p>Haushalt, Einkauf, Begleitung, Gesellschaft — mit Pflegegrad in der Regel ohne
+           Eigenanteil über den Entlastungsbetrag (131&nbsp;€/Monat). Kein Konto, keine App:
+           Anfrage stellen, wir rufen zurück.</p>
+        <a href="/hilfe" class="btn btn-primary" style="margin-top:0.9rem">Anspruch berechnen</a>
+      </div>
+      <div class="card card-hover reveal reveal-d1">
+        <div class="icon"><svg class="ico"><use href="#i-users"/></svg></div>
+        <h3>Für Studierende in <%= city.name %></h3>
+        <p>Fair bezahlter Minijob mit Sinn: Du hilfst Menschen in deiner Nähe, teilst dir
+           die Zeiten flexibel ein und wirst von uns persönlich eingeteilt.</p>
+        <a href="/register" class="btn btn-ghost" style="margin-top:0.9rem">Jetzt bewerben</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="cta-panel reveal">
+      <h2>Hilfe in <%= city.name %> — in 7 Tagen.</h2>
+      <p>Unser Ziel: vom Erstkontakt bis zur passenden Hilfe in einer Woche. Kostenlos und unverbindlich anfragen.</p>
+      <a href="/hilfe#anfrage" class="btn btn-primary btn-lg">Jetzt anfragen</a>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

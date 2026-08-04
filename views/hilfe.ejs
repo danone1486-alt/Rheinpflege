@@ -1,0 +1,234 @@
+<%- include('partials/header') %>
+
+<section class="hero">
+  <div class="aura aura-1"></div>
+  <div class="aura aura-2"></div>
+
+  <span class="hero-eyebrow pop-in">Alltagshilfe für Menschen mit Pflegegrad</span>
+
+  <h1>
+    <span class="mask-line"><span class="line">Hilfe im Alltag.</span></span>
+    <span class="mask-line"><span class="line line-d2 grad">Meist ohne Eigenanteil.</span></span>
+  </h1>
+
+  <p class="lead fade-up">
+    Geprüfte Studierende unterstützen Sie zuhause — bei Haushalt, Einkauf,
+    Begleitung und Gesellschaft. Mit Pflegegrad übernimmt die Pflegekasse
+    in der Regel die Kosten über den Entlastungsbetrag.
+  </p>
+
+  <div class="hero-actions fade-up fade-up-d2">
+    <a href="#rechner" class="btn btn-primary btn-lg">Anspruch berechnen</a>
+    <a href="#anfrage" class="btn btn-ghost btn-lg">Direkt anfragen</a>
+  </div>
+</section>
+
+<!-- ===== Budget-Rechner ===== -->
+<section class="section" id="rechner">
+  <div class="container">
+    <h2 class="section-title reveal">Was steht Ihnen zu?</h2>
+    <p class="section-sub reveal">Jeder Pflegegrad bringt einen Entlastungsbetrag von
+      131&nbsp;€ pro Monat mit — viele wissen das gar nicht.</p>
+
+    <div class="calc card reveal" data-budget="131" data-rate="32.90">
+      <div class="calc-grid">
+        <div>
+          <div class="field">
+            <label for="calcGrad">Ihr Pflegegrad</label>
+            <select id="calcGrad">
+              <option value="0">Noch kein Pflegegrad</option>
+              <option value="1">Pflegegrad 1</option>
+              <option value="2" selected>Pflegegrad 2</option>
+              <option value="3">Pflegegrad 3</option>
+              <option value="4">Pflegegrad 4</option>
+              <option value="5">Pflegegrad 5</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Wobei dürfen wir helfen?</label>
+            <div class="calc-needs" id="calcNeeds">
+              <% for (const n of needOptions) { %>
+                <label class="chip chip-check"><input type="checkbox" value="<%= n %>"> <%= n %></label>
+              <% } %>
+            </div>
+            <div class="hint">Ihre Auswahl übernehmen wir unten in die Anfrage.</div>
+          </div>
+        </div>
+        <div class="calc-result" id="calcResult">
+          <div class="calc-hours"><span id="calcHours">4</span><small>Std./Monat</small></div>
+          <p class="calc-text" id="calcText">
+            Mit Pflegegrad stehen Ihnen <strong>131&nbsp;€ pro Monat</strong> zu
+            (Entlastungsbetrag §&nbsp;45b SGB&nbsp;XI) — das sind rund
+            <strong>4 Stunden Hilfe</strong>, in der Regel <strong>ohne Eigenanteil</strong>.
+          </p>
+          <a href="#anfrage" class="btn btn-primary">Jetzt unverbindlich anfragen</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Leistungen ===== -->
+<section class="section">
+  <div class="container">
+    <h2 class="section-title reveal">So unterstützen wir Sie.</h2>
+    <p class="section-sub reveal">Immer dieselbe vertraute Person — persönlich von uns ausgewählt.</p>
+    <div class="grid-3">
+      <div class="card card-hover reveal">
+        <div class="icon icon-float"><svg class="ico"><use href="#i-home"/></svg></div>
+        <h3>Haushalt &amp; Reinigung</h3>
+        <p>Aufräumen, Putzen, Wäsche, Müll — damit die Wohnung so bleibt, wie Sie sie mögen.</p>
+      </div>
+      <div class="card card-hover reveal reveal-d1">
+        <div class="icon icon-float"><svg class="ico"><use href="#i-cart"/></svg></div>
+        <h3>Einkauf &amp; Begleitung</h3>
+        <p>Einkaufen, Apotheke, Begleitung zu Terminen oder Spaziergängen — sicher unterwegs mit junger Unterstützung.</p>
+      </div>
+      <div class="card card-hover reveal reveal-d2">
+        <div class="icon icon-float"><svg class="ico"><use href="#i-heart"/></svg></div>
+        <h3>Gesellschaft &amp; Zeit</h3>
+        <p>Gemeinsam Kaffee trinken, erzählen, Karten spielen oder bei Technikfragen helfen — Zeit, die gut tut.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Ablauf ===== -->
+<section class="section">
+  <div class="container">
+    <h2 class="section-title reveal">Einfacher geht’s nicht.</h2>
+    <p class="section-sub reveal">Sie brauchen keine App und kein Benutzerkonto — ein Anruf genügt.</p>
+    <div class="steps" id="steps">
+      <div class="step reveal">
+        <h4>Anfrage stellen</h4>
+        <p>Formular ausfüllen oder anrufen — wir melden uns innerhalb von 24 Stunden telefonisch bei Ihnen.</p>
+      </div>
+      <div class="step reveal reveal-d1">
+        <h4>Bedarf besprechen</h4>
+        <p>Wir klären gemeinsam, welche Hilfe Sie brauchen, und prüfen Ihren Anspruch bei der Pflegekasse.</p>
+      </div>
+      <div class="step reveal reveal-d2">
+        <h4>Passende Hilfe erhalten</h4>
+        <p>Wir wählen persönlich eine geprüfte Studentin oder einen geprüften Studenten aus Ihrer Nähe aus — Ziel: innerhalb von 7 Tagen.</p>
+      </div>
+      <div class="step reveal reveal-d3">
+        <h4>Wir kümmern uns um den Rest</h4>
+        <p>Terminabsprache direkt mit Ihrer Hilfe, Abrechnung auf Wunsch über die Pflegekasse. Sie müssen nichts vorstrecken.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Anfrage-Formular ===== -->
+<section class="section" id="anfrage">
+  <div class="container">
+    <div class="lead-shell">
+      <div class="lead-intro reveal">
+        <h2>Jetzt Hilfe anfragen.</h2>
+        <p>Unverbindlich und kostenlos — wir rufen Sie innerhalb von
+           24&nbsp;Stunden zurück. Auch Angehörige können die Anfrage stellen.</p>
+        <div class="notice"><svg class="ico"><use href="#i-phone"/></svg>
+          <span>Lieber persönlich? Wir beraten Sie gern telefonisch — Montag bis Freitag, 9–17&nbsp;Uhr.</span>
+        </div>
+      </div>
+      <form class="card lead-form reveal reveal-d1" action="/hilfe" method="post" id="leadForm">
+        <div class="field-row">
+          <div class="field">
+            <label for="leadName">Name *</label>
+            <input type="text" id="leadName" name="name" required minlength="2" placeholder="Vor- und Nachname">
+          </div>
+          <div class="field">
+            <label for="leadPhone">Telefon *</label>
+            <input type="tel" id="leadPhone" name="phone" required minlength="5" placeholder="Für unseren Rückruf">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="leadCity">Stadt *</label>
+            <select id="leadCity" name="city" required>
+              <option value="" disabled selected>Bitte wählen …</option>
+              <% for (const c of cities) { %><option value="<%= c.name %>"><%= c.name %></option><% } %>
+              <option value="Andere">Andere Stadt</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="leadGrad">Pflegegrad (falls vorhanden)</label>
+            <select id="leadGrad" name="care_level">
+              <option value="">Keiner / weiß nicht</option>
+              <option value="1">Pflegegrad 1</option>
+              <option value="2">Pflegegrad 2</option>
+              <option value="3">Pflegegrad 3</option>
+              <option value="4">Pflegegrad 4</option>
+              <option value="5">Pflegegrad 5</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Hilfebedarf</label>
+          <div class="calc-needs" id="leadNeeds">
+            <% for (const n of needOptions) { %>
+              <label class="chip chip-check"><input type="checkbox" name="needs" value="<%= n %>"> <%= n %></label>
+            <% } %>
+          </div>
+        </div>
+        <div class="field">
+          <label for="leadEmail">E-Mail (optional)</label>
+          <input type="email" id="leadEmail" name="email" placeholder="Für die Bestätigung Ihrer Anfrage">
+        </div>
+        <div class="field">
+          <label for="leadMessage">Nachricht (optional)</label>
+          <textarea id="leadMessage" name="message" placeholder="Was sollten wir wissen? Z. B. Wunschzeiten, Haustiere, Besonderheiten …"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Anfrage absenden</button>
+        <div class="hint" style="text-align:center; margin-top:0.6rem">Kostenlos &amp; unverbindlich. Ihre Daten nutzen wir nur für den Rückruf.</div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FAQ ===== -->
+<section class="section">
+  <div class="container">
+    <h2 class="section-title reveal">Häufige Fragen.</h2>
+    <div class="faq-list reveal">
+      <details class="faq">
+        <summary>Was kostet mich die Hilfe?</summary>
+        <p>Mit einem Pflegegrad (1–5) steht Ihnen der Entlastungsbetrag von 131&nbsp;€ pro Monat zu.
+           Wir rechnen direkt darüber ab — in der Regel zahlen Sie nichts dazu. Ohne Pflegegrad
+           können Sie die Hilfe privat buchen; den Stundensatz nennen wir Ihnen im Erstgespräch.</p>
+      </details>
+      <details class="faq">
+        <summary>Muss ich etwas bei der Pflegekasse beantragen?</summary>
+        <p>Nein — wir unterstützen Sie bei allen Formalitäten und übernehmen auf Wunsch
+           die komplette Abrechnung mit Ihrer Pflegekasse.</p>
+      </details>
+      <details class="faq">
+        <summary>Wer kommt zu mir nach Hause?</summary>
+        <p>Immer dieselbe, persönlich geprüfte Studentin bzw. derselbe Student aus Ihrer Nähe.
+           Jedes Profil prüfen wir mit Foto und Lebenslauf, bevor es losgeht.</p>
+      </details>
+      <details class="faq">
+        <summary>Wie schnell bekomme ich Hilfe?</summary>
+        <p>Unser Ziel: eine passende Hilfe innerhalb von 7 Tagen nach Ihrem Anruf.</p>
+      </details>
+      <details class="faq">
+        <summary>Kann ich als Angehörige/r anfragen?</summary>
+        <p>Ja, sehr gern — viele Anfragen kommen von Kindern oder Enkeln. Geben Sie einfach
+           Ihre eigene Telefonnummer an, wir besprechen alles Weitere mit Ihnen.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="cta-panel reveal">
+      <h2>Sie kümmern sich um sich. Wir uns um den Rest.</h2>
+      <p>Anfrage stellen, Rückruf erhalten, Hilfe bekommen — meist komplett ohne Eigenanteil.</p>
+      <a href="#anfrage" class="btn btn-primary btn-lg">Hilfe anfragen</a>
+    </div>
+  </div>
+</section>
+
+<script src="/js/rechner.js" defer></script>
+<%- include('partials/footer') %>

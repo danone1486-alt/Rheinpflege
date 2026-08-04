@@ -14,6 +14,7 @@ const fs = require('fs');
 
 const { supabase, supabaseAuth } = require('./lib/supabase');
 const mailer = require('./lib/mailer');
+const n8n = require('./lib/n8n');
 
 const app = express();
 const PORT = process.env.PORT || 3201;
@@ -223,16 +224,101 @@ function requireAdmin(req, res, next) {
 // ============================================================
 // Öffentliche Seiten
 // ============================================================
+// Hilfebedarf-Kategorien (Kunden-Funnel) — eine Quelle für Formular & Validierung
+const NEED_OPTIONS = ['Haushalt', 'Einkauf', 'Begleitung', 'Gesellschaft', 'Reinigung'];
+
+const slugify = s => String(s).toLowerCase().trim()
+  .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+async function activeCities() {
+  return must(await supabase.from('cities').select('id,name,slug,is_university_city')
+    .eq('active', true).order('name'));
+}
+
 app.get('/', async (req, res) => {
   const [jobsRes, studentsRes, citiesRes] = await Promise.all([
     supabase.from('jobs').select('id', { count: 'exact', head: true }).eq('active', true),
     supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'student').eq('status', 'approved'),
-    supabase.from('jobs').select('city').eq('active', true),
+    supabase.from('cities').select('name').eq('active', true).order('name'),
   ]);
   const jobCount = jobsRes.count ?? 0;
   const studentCount = studentsRes.count ?? 0;
-  const cityCount = new Set((citiesRes.data || []).map(j => j.city)).size;
-  res.render('home', { title: 'CleanTeam – Sorgfalt, vermittelt.', jobCount, studentCount, cityCount });
+  const marqueeCities = (citiesRes.data || []).map(c => c.name);
+  res.render('home', {
+    title: 'CleanTeam – Sorgfalt, vermittelt.',
+    jobCount, studentCount, cityCount: marqueeCities.length, marqueeCities,
+  });
+});
+
+// ===== Kunden-Funnel: Budget-Rechner + Anfrage (kein Login nötig) =====
+app.get('/hilfe', async (req, res) => {
+  const cities = await activeCities();
+  res.render('hilfe', { title: 'Alltagshilfe – CleanTeam', cities, needOptions: NEED_OPTIONS });
+});
+
+app.post('/hilfe', apiLimiter, async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const phone = String(req.body.phone || '').trim();
+  const email = String(req.body.email || '').trim();
+  const city = String(req.body.city || '').trim();
+  const message = String(req.body.message || '').trim().slice(0, 2000);
+  const careLevelRaw = parseInt(req.body.care_level, 10);
+  const careLevel = careLevelRaw >= 1 && careLevelRaw <= 5 ? careLevelRaw : null;
+  const needsRaw = Array.isArray(req.body.needs) ? req.body.needs : [req.body.needs].filter(Boolean);
+  const needs = needsRaw.filter(n => NEED_OPTIONS.includes(n));
+
+  if (name.length < 2 || phone.length < 5 || !city) {
+    req.flash('error', 'Bitte Name, Telefonnummer und Stadt angeben.');
+    return res.redirect('/hilfe#anfrage');
+  }
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    req.flash('error', 'Bitte eine gültige E-Mail-Adresse angeben (oder das Feld leer lassen).');
+    return res.redirect('/hilfe#anfrage');
+  }
+
+  const lead = must(await supabase.from('leads').insert({
+    name, phone, email: email || null, city, needs, care_level: careLevel, message,
+  }).select('id,name,phone,email,city,needs,care_level,created_at').single());
+
+  mailer.newLeadAdminNotice(ADMIN_EMAIL, lead);
+  if (lead.email) mailer.leadReceived(lead);
+  n8n.notify('lead.created', lead);
+
+  req.flash('success', 'Anfrage erhalten! Wir rufen Sie innerhalb von 24 Stunden an.');
+  res.redirect('/hilfe');
+});
+
+// ===== Städte-Seiten =====
+app.get('/staedte', async (req, res) => {
+  const cities = await activeCities();
+  const [jobsRes, studentsRes] = await Promise.all([
+    supabase.from('jobs').select('city').eq('active', true),
+    supabase.from('users').select('city').eq('role', 'student').eq('status', 'approved'),
+  ]);
+  const jobsByCity = {}, studentsByCity = {};
+  for (const j of jobsRes.data || []) jobsByCity[j.city] = (jobsByCity[j.city] || 0) + 1;
+  for (const s of studentsRes.data || []) if (s.city) studentsByCity[s.city] = (studentsByCity[s.city] || 0) + 1;
+  res.render('staedte', { title: 'Unsere Städte – CleanTeam', cities, jobsByCity, studentsByCity });
+});
+
+app.get('/staedte/:slug', async (req, res) => {
+  const city = must(await supabase.from('cities').select('*')
+    .eq('slug', req.params.slug).eq('active', true).maybeSingle());
+  if (!city) return res.status(404).render('404', { title: 'Seite nicht gefunden – CleanTeam' });
+  const [jobsRes, studentsRes] = await Promise.all([
+    supabase.from('jobs').select('id', { count: 'exact', head: true }).eq('active', true).eq('city', city.name),
+    supabase.from('users').select('id', { count: 'exact', head: true })
+      .eq('role', 'student').eq('status', 'approved').eq('city', city.name),
+  ]);
+  res.render('stadt', {
+    title: `Alltagshilfe & Reinigung in ${city.name} – CleanTeam`,
+    city, jobCount: jobsRes.count ?? 0, studentCount: studentsRes.count ?? 0,
+  });
+});
+
+app.get('/so-funktionierts', (req, res) => {
+  res.render('so-funktionierts', { title: 'So funktioniert’s – CleanTeam' });
 });
 
 app.get('/login', (req, res) => {
@@ -335,6 +421,7 @@ app.post('/register', authLimiter, (req, res) => {
       }
       mailer.registrationReceived({ name, email });
       mailer.newRegistrationAdminNotice(ADMIN_EMAIL, { name, email, city });
+      n8n.notify('student.registered', { name, email, city });
       req.flash('success', 'Bewerbung eingegangen! Wir prüfen dein Profil innerhalb von 24 Stunden.');
       res.redirect('/login');
     } catch (e) {
@@ -514,24 +601,119 @@ app.get('/files/cv/:userId', requireAuth, serveUserFile('cv'));
 // Admin
 // ============================================================
 app.get('/admin', requireAdmin, async (req, res) => {
-  const [pendingRes, studentsRes, jobsRes, assignRes] = await Promise.all([
+  const [pendingRes, studentsRes, jobsRes, assignRes, leadsRes, customersRes, citiesRes] = await Promise.all([
     supabase.from('users').select('*')
       .eq('status', 'pending').eq('role', 'student').order('created_at'),
     supabase.from('users').select('id,name,email,phone,city,status,photo_path,cv_path,created_at')
       .eq('role', 'student').neq('status', 'pending').order('created_at', { ascending: false }),
     supabase.from('jobs_overview').select('*').order('created_at', { ascending: false }),
     supabase.from('applications').select('id', { count: 'exact', head: true }).eq('status', 'assigned'),
+    supabase.from('leads').select('*').order('created_at', { ascending: false }),
+    supabase.from('customers').select('*').order('created_at', { ascending: false }),
+    supabase.from('cities').select('*').order('name'),
   ]);
   const pending = must(pendingRes);
   const students = must(studentsRes);
   const jobs = must(jobsRes);
+  const leads = must(leadsRes);
+  const customers = must(customersRes);
+  const cities = must(citiesRes);
   const stats = {
     activeJobs: jobs.filter(j => j.active).length,
     pendingCount: pending.length,
     approvedStudents: students.filter(s => s.status === 'approved').length,
     assignments: assignRes.count ?? 0,
+    newLeads: leads.filter(l => l.status === 'new').length,
+    activeCustomers: customers.filter(c => c.active).length,
   };
-  res.render('admin', { title: 'Dashboard – CleanTeam', pending, students, jobs, stats });
+  res.render('admin', {
+    title: 'Dashboard – CleanTeam',
+    pending, students, jobs, leads, customers, cities, stats, needOptions: NEED_OPTIONS,
+  });
+});
+
+// ===== Leads (Kunden-Anfragen) =====
+app.post('/admin/leads/:id/status', requireAdmin, async (req, res) => {
+  const status = String(req.body.status || '');
+  if (!['contacted', 'lost'].includes(status)) {
+    req.flash('error', 'Ungültiger Status.');
+    return res.redirect('/admin#leads');
+  }
+  const updated = must(await supabase.from('leads').update({ status })
+    .eq('id', req.params.id).select('id,name,status'));
+  if (updated.length) n8n.notify('lead.status_changed', updated[0]);
+  req.flash('success', status === 'contacted' ? 'Lead als kontaktiert markiert.' : 'Lead als verloren markiert.');
+  res.redirect('/admin#leads');
+});
+
+// Lead gewonnen → Kunde anlegen (übernimmt alle Angaben aus der Anfrage)
+app.post('/admin/leads/:id/convert', requireAdmin, async (req, res) => {
+  const lead = must(await supabase.from('leads').select('*').eq('id', req.params.id).maybeSingle());
+  if (!lead) { req.flash('error', 'Anfrage nicht gefunden.'); return res.redirect('/admin#leads'); }
+  const customer = must(await supabase.from('customers').insert({
+    name: lead.name, phone: lead.phone, email: lead.email, city: lead.city,
+    care_level: lead.care_level, needs: lead.needs,
+    budget_monthly: lead.care_level ? 131.00 : null, // Entlastungsbetrag § 45b SGB XI
+    notes: lead.message, lead_id: lead.id,
+  }).select('*').single());
+  must(await supabase.from('leads').update({ status: 'won' }).eq('id', lead.id));
+  n8n.notify('customer.created', { id: customer.id, name: customer.name, city: customer.city });
+  req.flash('success', `Kunde „${customer.name}" angelegt.`);
+  res.redirect('/admin#customers');
+});
+
+// ===== Kunden =====
+app.post('/admin/customers', requireAdmin, async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const city = String(req.body.city || '').trim();
+  if (!name || !city) {
+    req.flash('error', 'Name und Stadt sind Pflichtfelder.');
+    return res.redirect('/admin#customers');
+  }
+  const careLevelRaw = parseInt(req.body.care_level, 10);
+  const needsRaw = Array.isArray(req.body.needs) ? req.body.needs : [req.body.needs].filter(Boolean);
+  const customer = must(await supabase.from('customers').insert({
+    name,
+    city,
+    phone: String(req.body.phone || '').trim(),
+    email: String(req.body.email || '').trim() || null,
+    address: String(req.body.address || '').trim(),
+    kind: req.body.kind === 'einrichtung' ? 'einrichtung' : 'privat',
+    care_level: careLevelRaw >= 1 && careLevelRaw <= 5 ? careLevelRaw : null,
+    budget_monthly: parseFloat(req.body.budget_monthly) || null,
+    needs: needsRaw.filter(n => NEED_OPTIONS.includes(n)),
+    notes: String(req.body.notes || '').trim(),
+  }).select('id,name,city').single());
+  n8n.notify('customer.created', customer);
+  req.flash('success', 'Kunde angelegt.');
+  res.redirect('/admin#customers');
+});
+
+app.post('/admin/customers/:id/toggle', requireAdmin, async (req, res) => {
+  const customer = must(await supabase.from('customers').select('id,active').eq('id', req.params.id).maybeSingle());
+  if (customer) must(await supabase.from('customers').update({ active: !customer.active }).eq('id', customer.id));
+  res.redirect('/admin#customers');
+});
+
+// ===== Städte =====
+app.post('/admin/cities', requireAdmin, async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  if (name.length < 2) {
+    req.flash('error', 'Bitte einen Stadtnamen angeben.');
+    return res.redirect('/admin#cities');
+  }
+  const { error } = await supabase.from('cities').insert({
+    name, slug: slugify(name), is_university_city: req.body.is_university_city === 'on',
+  });
+  req.flash(error ? 'error' : 'success',
+    error ? 'Stadt existiert bereits.' : 'Stadt angelegt.');
+  res.redirect('/admin#cities');
+});
+
+app.post('/admin/cities/:id/toggle', requireAdmin, async (req, res) => {
+  const city = must(await supabase.from('cities').select('id,active').eq('id', req.params.id).maybeSingle());
+  if (city) must(await supabase.from('cities').update({ active: !city.active }).eq('id', city.id));
+  res.redirect('/admin#cities');
 });
 
 // Matching-Board (Drag & Drop)
@@ -576,7 +758,10 @@ app.post('/api/admin/assign', requireAdmin, apiLimiter, async (req, res) => {
 
   const student = must(await supabase.from('users')
     .select('name,email').eq('id', studentId).maybeSingle());
-  if (student) mailer.assigned(student, job);
+  if (student) {
+    mailer.assigned(student, job);
+    n8n.notify('student.assigned', { student: student.name, job: job.title });
+  }
 
   res.json({ ok: true });
 });
@@ -656,7 +841,10 @@ app.post('/admin/jobs/:id/delete', requireAdmin, async (req, res) => {
 app.post('/admin/students/:id/approve', requireAdmin, async (req, res) => {
   const updated = must(await supabase.from('users').update({ status: 'approved' })
     .eq('id', req.params.id).eq('role', 'student').select('name,email'));
-  if (updated.length) mailer.profileApproved(updated[0], `${BASE_URL}/login`);
+  if (updated.length) {
+    mailer.profileApproved(updated[0], `${BASE_URL}/login`);
+    n8n.notify('student.approved', { name: updated[0].name, email: updated[0].email });
+  }
   req.flash('success', 'Profil freigeschaltet.');
   res.redirect('/admin');
 });

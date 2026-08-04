@@ -373,35 +373,130 @@ button { font-family: inherit; }
   font-family: inherit;
   font-size: 0.97rem;
   padding: 0.78rem 1rem;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid transparent;
   border-radius: var(--radius-sm);
-  background: var(--bg-elevated);
+  background: var(--bg-subtle);
   color: var(--text);
-  transition: border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+  transition: background 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+.field input::placeholder, .field textarea::placeholder { color: var(--text-tertiary); }
+/* Wichtig: nur background-color ändern — die background-Kurzform würde
+   den Chevron-Hintergrund der Selects kacheln (repeat/position zurücksetzen) */
+.field input:hover:not(:focus), .field select:hover:not(:focus), .field textarea:hover:not(:focus) {
+  background-color: #efeff2;
 }
 .field input:focus, .field select:focus, .field textarea:focus {
   outline: none;
+  background-color: var(--bg-elevated);
   border-color: var(--accent);
   box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.12);
 }
 .field textarea { resize: vertical; min-height: 90px; }
+
+/* Dropdowns: eigener Chevron statt Browser-Pfeil */
+.field select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236e6e73' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.95rem center;
+  background-size: 16px;
+  padding-right: 2.7rem;
+  cursor: pointer;
+}
+.field select:focus {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230071e3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* Aufgeklappte Optionsliste im eigenen Design (Customizable Select, Chromium).
+   Browser ohne Unterstützung zeigen weiterhin die native Liste. */
+@supports selector(::picker(select)) {
+  .field select, .field select::picker(select) { appearance: base-select; }
+  .field select::picker-icon { display: none; } /* eigener Chevron bleibt */
+
+  .field select::picker(select) {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+    padding: 0.35rem;
+    margin-top: 6px;
+    min-width: anchor-size(width);
+  }
+
+  .field select option {
+    padding: 0.6rem 0.9rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    color: var(--text);
+    transition: background 0.15s var(--ease);
+  }
+  .field select option:hover,
+  .field select option:focus-visible { background: var(--bg-subtle); }
+  .field select option:checked {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .field select option::checkmark { color: var(--accent); }
+}
+
+/* Native Kontrollelemente (Checkboxen, Radios, Datumsfelder) in Markenfarbe & hell */
+:root { color-scheme: light; }
+input, select, textarea { accent-color: var(--accent); }
+
+/* Browser-Autofill: das blasse Systemblau durch das eigene Felddesign ersetzen */
+.field input:-webkit-autofill,
+.field input:-webkit-autofill:hover {
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-subtle) inset;
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  transition: background-color 99999s ease-out; /* verhindert das Aufblitzen der Systemfarbe */
+}
+.field input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-elevated) inset, 0 0 0 4px rgba(0, 113, 227, 0.12);
+}
+
+/* Zahlenfelder: Spinner ausblenden (Werte werden getippt) */
+.field input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+.field input[type="number"]::-webkit-inner-spin-button,
+.field input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .field .hint { font-size: 0.78rem; color: var(--text-tertiary); margin-top: 0.3rem; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
 
 .file-drop {
   border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius-sm);
-  padding: 1.1rem;
+  background: var(--bg-subtle);
+  padding: 1.35rem 1.1rem;
   text-align: center;
   font-size: 0.88rem;
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.25s var(--ease);
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
 }
-.file-drop:hover { border-color: var(--accent); background: var(--accent-soft); }
+.file-drop::before {
+  content: "";
+  width: 24px; height: 24px;
+  background-color: var(--text-tertiary);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: background-color 0.25s var(--ease), transform 0.25s var(--ease);
+}
+.file-drop:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.file-drop:hover::before { background-color: var(--accent); transform: translateY(-2px); }
 .file-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .file-drop.has-file { border-color: var(--success); background: var(--success-soft); color: var(--success); border-style: solid; }
+.file-drop.has-file::before {
+  background-color: var(--success);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
 
 /* ============ Job-Karten ============ */
 .page-head { padding: clamp(2.5rem, 6vh, 4rem) 0 1.8rem; }
@@ -454,6 +549,7 @@ button { font-family: inherit; }
 .badge-pending { background: var(--warning-soft); color: var(--warning); }
 .badge-approved { background: var(--success-soft); color: var(--success); }
 .badge-rejected { background: var(--danger-soft); color: var(--danger); }
+.badge-contacted { background: var(--accent-soft); color: var(--accent); }
 
 .notice {
   display: flex; gap: 0.7rem; align-items: flex-start;
@@ -492,7 +588,7 @@ button { font-family: inherit; }
 .tab-panel.active { display: block; }
 @keyframes panel-in { from { opacity: 0; transform: translateY(8px); } }
 
-.stat-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; }
 .stat-tile {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
@@ -1224,3 +1320,106 @@ table.clean tbody tr:hover { background: var(--bg-subtle); }
 #demoWindow .demo-cursor, #demoWindow .demo-badge, #demoWindow .demo-slot,
 #demoWindow .demo-slot-hint, #demoWindow .chip-landed, #demoWindow .lock-closed,
 #demoWindow .lock-open, #demoWindow .addr-txt { animation-delay: 2.2s; }
+
+/* ============================================================
+   Kunden-Funnel (/hilfe): Budget-Rechner, Anfrage, FAQ, Städte
+   ============================================================ */
+
+/* ===== Budget-Rechner ===== */
+.calc { max-width: 880px; margin-inline: auto; padding: 2.2rem; }
+.calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: start; }
+
+.calc-result {
+  background: linear-gradient(150deg, var(--accent-soft), rgba(94, 92, 230, 0.08));
+  border: 1px solid rgba(0, 113, 227, 0.14);
+  border-radius: var(--radius);
+  padding: 1.7rem;
+  text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 0.9rem;
+}
+.calc-hours {
+  font-size: clamp(3rem, 7vw, 4.4rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--accent);
+  display: flex; align-items: baseline; gap: 0.4rem;
+  transition: opacity 0.3s var(--ease);
+}
+.calc-hours small { font-size: 0.95rem; font-weight: 600; color: var(--text-secondary); letter-spacing: 0; }
+.calc-text { font-size: 0.94rem; color: var(--text-secondary); }
+.calc-text strong { color: var(--text); }
+.calc.bump .calc-hours { animation: calc-bump 0.45s var(--ease-spring); }
+@keyframes calc-bump { 30% { transform: scale(1.12); } }
+
+/* Auswahl-Chips (Checkboxen als Pills) */
+.calc-needs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip-check { position: relative; cursor: pointer; user-select: none; -webkit-user-select: none; display: inline-flex; align-items: center; gap: 0.35rem; }
+.chip-check input { position: absolute; opacity: 0; pointer-events: none; }
+.chip-check:has(input:checked) { background: var(--accent); color: #fff; }
+.chip-check:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ===== Anfrage-Bereich ===== */
+.lead-shell { display: grid; grid-template-columns: 5fr 7fr; gap: 2.5rem; align-items: start; }
+.lead-intro h2 { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 750; letter-spacing: -0.03em; margin-bottom: 0.7rem; }
+.lead-intro p { color: var(--text-secondary); margin-bottom: 1.4rem; }
+.lead-form { padding: 2rem; }
+
+/* ===== FAQ ===== */
+.faq-list { max-width: 680px; margin-inline: auto; display: flex; flex-direction: column; gap: 0.7rem; }
+.faq {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0;
+  overflow: hidden;
+  transition: box-shadow 0.3s var(--ease);
+}
+.faq[open] { box-shadow: var(--shadow-sm); }
+.faq summary {
+  padding: 1rem 1.3rem;
+  font-weight: 600;
+  font-size: 0.97rem;
+  cursor: pointer;
+  list-style: none;
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after {
+  content: "+";
+  font-size: 1.25rem; font-weight: 400;
+  color: var(--text-tertiary);
+  transition: transform 0.3s var(--ease);
+  flex-shrink: 0;
+}
+.faq[open] summary::after { transform: rotate(45deg); }
+.faq p { padding: 0 1.3rem 1.1rem; color: var(--text-secondary); font-size: 0.92rem; }
+
+/* ===== Städte-Karten ===== */
+.city-card { color: inherit; display: flex; flex-direction: column; gap: 0.7rem; }
+.city-card .icon { color: var(--accent); }
+.city-card h3 { font-size: 1.2rem; }
+.city-card .desc { color: var(--text-secondary); font-size: 0.9rem; }
+
+/* Kompakte Schritte (Karten auf /so-funktionierts) */
+.steps-compact { max-width: none; margin-bottom: 1.4rem; }
+.steps-compact .step { margin-bottom: 1.4rem; padding-left: 3.4rem; }
+.steps-compact .step::before { width: 36px; height: 36px; font-size: 0.9rem; }
+.steps-compact::before { left: 17px; }
+
+@media (max-width: 900px) {
+  .calc-grid { grid-template-columns: 1fr; }
+  .lead-shell { grid-template-columns: 1fr; gap: 1.8rem; }
+}
+
+/* ============================================================
+   Feinschliff: schlanke Scrollbars (Tabellen, Pool, Dropdowns)
+   ============================================================ */
+* { scrollbar-width: thin; scrollbar-color: rgba(0, 0, 0, 0.18) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.18);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.3); }

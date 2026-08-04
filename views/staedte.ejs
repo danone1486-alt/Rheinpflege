@@ -1,0 +1,39 @@
+<%- include('partials/header') %>
+
+<div class="container">
+  <div class="page-head">
+    <h1>Unsere Städte.</h1>
+    <p>Alltagshilfe und Reinigung in der Rhein-Mosel-Region — persönlich vermittelt, ständig wachsend.</p>
+  </div>
+
+  <div class="job-grid">
+    <% for (const c of cities) { %>
+      <a class="card card-hover city-card reveal" href="/staedte/<%= c.slug %>">
+        <div class="icon"><svg class="ico"><use href="#i-pin"/></svg></div>
+        <h3><%= c.name %></h3>
+        <div class="job-meta">
+          <% if (studentsByCity[c.name]) { %><span class="tag tag-open"><%= studentsByCity[c.name] %> Helfer vor Ort</span><% } %>
+          <% if (jobsByCity[c.name]) { %><span class="tag"><%= jobsByCity[c.name] %> aktive Einsätze</span><% } %>
+          <% if (c.is_university_city) { %><span class="tag tag-city">Hochschulstadt</span><% } %>
+        </div>
+        <p class="desc">Alltagshilfe &amp; Reinigung in <%= c.name %> — Anfrage stellen, Rückruf erhalten, Hilfe bekommen.</p>
+      </a>
+    <% } %>
+  </div>
+
+  <% if (!cities.length) { %>
+    <div class="empty-state"><div class="glyph"><svg class="ico"><use href="#i-pin"/></svg></div><p>Bald verfügbar.</p></div>
+  <% } %>
+</div>
+
+<section class="section">
+  <div class="container">
+    <div class="cta-panel reveal">
+      <h2>Ihre Stadt ist nicht dabei?</h2>
+      <p>Fragen Sie trotzdem an — wir erweitern unser Gebiet laufend und melden uns, sobald wir bei Ihnen starten.</p>
+      <a href="/hilfe#anfrage" class="btn btn-primary btn-lg">Trotzdem anfragen</a>
+    </div>
+  </div>
+</section>
+
+<%- include('partials/footer') %>

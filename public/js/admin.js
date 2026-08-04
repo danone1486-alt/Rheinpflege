@@ -3,14 +3,23 @@
 // ===== Tabs =====
 (() => {
   const tabs = document.querySelectorAll('.admin-tab');
+  const activate = name => {
+    const tab = [...tabs].find(t => t.dataset.tab === name);
+    const panel = document.getElementById('tab-' + name);
+    if (!tab || !panel) return;
+    tabs.forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    panel.classList.add('active');
+  };
   tabs.forEach(tab => {
     tab.addEventListener('click', () => {
-      tabs.forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-      tab.classList.add('active');
-      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+      activate(tab.dataset.tab);
+      history.replaceState(null, '', '#' + tab.dataset.tab);
     });
   });
+  // Nach Redirects (z. B. /admin#leads) den passenden Tab öffnen
+  if (location.hash) activate(location.hash.slice(1));
 })();
 
 // ===== Standortsuche (Geocoding über eigenen Server-Proxy) =====

@@ -1,7 +1,7 @@
 -- ============================================================
 -- CleanTeam / Rheinpflege — Aktueller DB-Gesamtstand (Supabase)
 -- Projekt: https://uxrfieqeppvxugsivkyq.supabase.co
--- Stand: 2026-08-04 (nach Migration 003)
+-- Stand: 2026-08-04 (nach Migration 004)
 -- ============================================================
 -- Dieses File spiegelt immer den aktuellen Stand der Datenbank wider.
 -- Details zur Pflege: siehe db/README.md
@@ -26,6 +26,53 @@ create table public.users (
   created_at          timestamptz not null default now()
 );
 
+-- cities — aktive Standorte (steuert Stadt-Seiten, Marquee, Auswahllisten)
+create table public.cities (
+  id                  bigint generated always as identity primary key,
+  name                text not null unique,
+  slug                text not null unique,
+  active              boolean not null default true,
+  is_university_city  boolean not null default false,
+  created_at          timestamptz not null default now()
+);
+
+-- leads — Anfragen aus dem Kunden-Funnel (/hilfe), kein Login
+create table public.leads (
+  id          bigint generated always as identity primary key,
+  name        text not null,
+  phone       text not null,
+  email       citext,
+  city        text not null,
+  needs       text[] not null default '{}',   -- z. B. {Haushalt,Einkauf,Begleitung,Gesellschaft}
+  care_level  smallint check (care_level between 1 and 5),  -- Pflegegrad, optional
+  message     text not null default '',
+  source      text not null default 'website',
+  status      text not null default 'new' check (status in ('new','contacted','won','lost')),
+  created_at  timestamptz not null default now()
+);
+
+create index idx_leads_status on public.leads(status);
+
+-- customers — Kunden (Privatpersonen mit Pflegegrad oder Einrichtungen), kein Login
+create table public.customers (
+  id              bigint generated always as identity primary key,
+  name            text not null,
+  phone           text not null default '',
+  email           citext,
+  city            text not null,
+  address         text not null default '',   -- vertraulich, wie bei jobs
+  lat             double precision,
+  lng             double precision,
+  kind            text not null default 'privat' check (kind in ('privat','einrichtung')),
+  care_level      smallint check (care_level between 1 and 5),
+  budget_monthly  numeric(7,2),               -- z. B. 131.00 (Entlastungsbetrag § 45b)
+  needs           text[] not null default '{}',
+  notes           text not null default '',
+  lead_id         bigint references public.leads(id) on delete set null,
+  active          boolean not null default true,
+  created_at      timestamptz not null default now()
+);
+
 -- jobs — Einsätze
 create table public.jobs (
   id            bigint generated always as identity primary key,
@@ -41,6 +88,7 @@ create table public.jobs (
   max_students  integer not null default 3 check (max_students between 1 and 20),
   requirements  text not null default '',
   active        boolean not null default true,
+  customer_id   bigint references public.customers(id) on delete set null,
   created_at    timestamptz not null default now()
 );
 
@@ -71,6 +119,9 @@ from public.jobs j;
 alter table public.users        enable row level security;
 alter table public.jobs         enable row level security;
 alter table public.applications enable row level security;
+alter table public.cities       enable row level security;
+alter table public.leads        enable row level security;
+alter table public.customers    enable row level security;
 
 -- Express-Sessions (connect-pg-simple, Zugriff direkt über SUPABASE_DB_URL,
 -- nicht über PostgREST — RLS hält die Tabelle für API-Keys dicht)
