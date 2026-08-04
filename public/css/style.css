@@ -1712,10 +1712,18 @@ table.clean tbody tr:hover { background: var(--bg-subtle); }
   transition: transform 0.35s var(--ease);
 }
 .mv-side:hover .mv-orb { transform: translateY(-4px); }
-.mv-orb .ico { width: 46px; height: 46px; stroke-width: 1.4; }
 
-.mv-orb-care .ico { stroke: #e0446f; }
-.mv-orb-youth .ico { stroke: var(--accent); }
+/* Eigene Zeichnung: zwei gespiegelte Formen — getragen werden ↔ tragen */
+.mv-glyph {
+  width: 58px; height: 58px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.mv-orb-care  { color: #e0446f; }
+.mv-orb-youth { color: var(--accent); }
 
 /* Mitte: Marken-Zeichen, ruhig gesetzt */
 .mv-center { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.5rem 0.8rem 0; position: relative; }
@@ -1796,4 +1804,57 @@ table.clean tbody tr:hover { background: var(--bg-subtle); }
   .mv-ring, .mv-dot, .mv-match { animation: none; }
   .mv-ring, .mv-dot { display: none; }
   .mv-match { opacity: 1; }
+}
+
+/* ============================================================
+   Formular-Dialoge (Kunde / Einsatz / Stadt anlegen)
+   ============================================================ */
+.form-modal[hidden] { display: none; }
+body.modal-open { overflow: hidden; }
+
+.modal-card.modal-lg {
+  width: min(720px, 100%);
+  max-height: min(88vh, 940px);
+  padding: 0;
+  text-align: left;
+  display: flex;
+  overflow: hidden;
+}
+.modal-card.modal-lg > form { display: flex; flex-direction: column; min-height: 0; width: 100%; }
+
+.modal-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+  padding: 1.4rem 1.6rem 1.1rem;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.modal-head h3 { font-size: 1.18rem; font-weight: 700; letter-spacing: -0.025em; margin: 0; display: block; }
+.modal-sub { font-size: 0.85rem; color: var(--text-tertiary); margin: 0.2rem 0 0; }
+
+.modal-close {
+  width: 34px; height: 34px; flex-shrink: 0;
+  border: none; border-radius: 50%;
+  background: var(--bg-subtle); color: var(--text-secondary);
+  cursor: pointer; display: grid; place-items: center;
+  transition: background 0.2s var(--ease), color 0.2s var(--ease);
+}
+.modal-close:hover { background: #e8e8ec; color: var(--text); }
+.modal-close .ico { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+
+.modal-body { padding: 1.5rem 1.6rem; overflow-y: auto; flex: 1; min-height: 0; }
+.modal-body .field:last-child { margin-bottom: 0; }
+
+.modal-foot {
+  display: flex; gap: 0.7rem; justify-content: flex-end;
+  padding: 1.1rem 1.6rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .modal-overlay { padding: 0; align-items: flex-end; }
+  .modal-card.modal-lg { max-height: 92vh; border-radius: 22px 22px 0 0; }
+  .modal-head, .modal-body, .modal-foot { padding-left: 1.1rem; padding-right: 1.1rem; }
+  .modal-foot .btn { flex: 1; }
 }

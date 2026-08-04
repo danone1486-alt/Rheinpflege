@@ -25,6 +25,39 @@
   window.addEventListener('hashchange', activateFromHash);
 })();
 
+// ===== Formular-Dialoge (Kunde / Einsatz / Stadt anlegen) =====
+(() => {
+  const modals = document.querySelectorAll('.form-modal');
+  if (!modals.length) return;
+
+  const open = id => {
+    const m = document.getElementById(id);
+    if (!m) return;
+    m.hidden = false;
+    document.body.classList.add('modal-open');
+    m.querySelector('.modal-body input:not([type=hidden]), .modal-body select, .modal-body textarea')?.focus();
+  };
+  const closeAll = () => {
+    modals.forEach(m => { m.hidden = true; });
+    document.body.classList.remove('modal-open');
+  };
+  window.adminOpenModal = open;
+
+  document.querySelectorAll('[data-modal-open]').forEach(btn =>
+    btn.addEventListener('click', () => open(btn.dataset.modalOpen)));
+
+  modals.forEach(m => {
+    m.addEventListener('click', e => { if (e.target === m) closeAll(); });
+    m.querySelectorAll('[data-modal-close]').forEach(b => b.addEventListener('click', closeAll));
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !document.querySelector('.form-modal:not([hidden])')?.hidden) closeAll();
+  });
+
+  // Nach einem Server-Redirect mit Fehler (/admin#newjob) den Dialog erneut öffnen
+  if (location.hash === '#newjob') open('modalJob');
+})();
+
 // ===== Kunden-Auswahl im Einsatz-Formular: Stadt & Adresse sofort übernehmen =====
 (() => {
   const select = document.getElementById('jobCustomer');
@@ -47,13 +80,12 @@
 (() => {
   document.querySelectorAll('[data-newjob-customer]').forEach(btn => {
     btn.addEventListener('click', () => {
-      location.hash = 'newjob'; // aktiviert den Tab über den hashchange-Listener
       const set = (id, v) => { const el = document.getElementById(id); if (el && v != null) el.value = v; };
       set('jobCustomer', btn.dataset.newjobCustomer);
       set('city', btn.dataset.city);
       set('address', btn.dataset.address);
       set('title', btn.dataset.title);
-      document.getElementById('jobCustomer')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      window.adminOpenModal?.('modalJob');
     });
   });
 })();
