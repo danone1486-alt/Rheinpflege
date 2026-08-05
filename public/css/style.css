@@ -2159,3 +2159,16 @@ body.modal-open { overflow: hidden; }
   .flow { grid-template-columns: 1fr; }
   .hero-card { max-width: calc(100% - 2rem); }
 }
+
+/* ===== Termin-Timeline (Profil) ===== */
+.timeline { display: flex; flex-direction: column; }
+.timeline-item {
+  display: flex; align-items: center; gap: 1rem;
+  padding: 0.85rem 0.2rem;
+  border-bottom: 1px solid var(--border);
+}
+.timeline-item:last-child { border-bottom: none; }
+.timeline-when { min-width: 6.5rem; font-size: 0.8rem; color: var(--text-tertiary); line-height: 1.35; }
+.timeline-when b { color: var(--accent); font-size: 0.9rem; }
+.timeline-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.timeline-body b { font-size: 0.95rem; font-weight: 650; }

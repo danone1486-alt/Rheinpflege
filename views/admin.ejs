@@ -8,7 +8,7 @@
     </div>
     <div style="display:flex; gap:0.6rem; flex-wrap:wrap">
       <button type="button" class="btn btn-primary btn-sm" data-modal-open="modalCustomer">+ Kunde anlegen</button>
-      <button type="button" class="btn btn-ghost btn-sm" data-modal-open="modalJob">+ Einsatz anlegen</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-modal-open="modalJob">+ Auftrag anlegen</button>
       <button type="button" class="btn btn-ghost btn-sm" data-modal-open="modalCity">+ Stadt anlegen</button>
     </div>
   </div>
@@ -16,7 +16,7 @@
   <div class="stat-tiles">
     <div class="stat-tile"><div class="v" style="color:<%= stats.newLeads > 0 ? 'var(--warning)' : 'inherit' %>"><%= stats.newLeads %></div><div class="l"><%= stats.newLeads === 1 ? 'Neue Anfrage' : 'Neue Anfragen' %></div></div>
     <div class="stat-tile"><div class="v"><%= stats.activeCustomers %></div><div class="l"><%= stats.activeCustomers === 1 ? 'Aktiver Kunde' : 'Aktive Kunden' %></div></div>
-    <div class="stat-tile"><div class="v"><%= stats.activeJobs %></div><div class="l"><%= stats.activeJobs === 1 ? 'Aktiver Einsatz' : 'Aktive Einsätze' %></div></div>
+    <div class="stat-tile"><div class="v"><%= stats.activeJobs %></div><div class="l"><%= stats.activeJobs === 1 ? 'Aktiver Auftrag' : 'Aktive Aufträge' %></div></div>
     <div class="stat-tile"><div class="v" style="color:<%= stats.pendingCount > 0 ? 'var(--warning)' : 'inherit' %>"><%= stats.pendingCount %></div><div class="l"><%= stats.pendingCount === 1 ? 'Offene Bewerbung' : 'Offene Bewerbungen' %></div></div>
     <div class="stat-tile"><div class="v"><%= stats.approvedStudents %></div><div class="l"><%= stats.approvedStudents === 1 ? 'Aktive:r Angestellte:r' : 'Aktive Angestellte' %></div></div>
     <div class="stat-tile"><div class="v"><%= stats.assignments %></div><div class="l"><%= stats.assignments === 1 ? 'Aktive Einteilung' : 'Aktive Einteilungen' %></div></div>
@@ -27,8 +27,9 @@
     <button class="admin-tab active" data-tab="leads">Anfragen <% if (stats.newLeads) { %>(<%= stats.newLeads %>)<% } %></button>
     <button class="admin-tab" data-tab="customers">Kunden</button>
     <button class="admin-tab" data-tab="pending">Bewerbungen <% if (stats.pendingCount) { %>(<%= stats.pendingCount %>)<% } %></button>
-    <button class="admin-tab" data-tab="jobs">Einsätze</button>
+    <button class="admin-tab" data-tab="jobs">Aufträge</button>
     <button class="admin-tab" data-tab="students">Angestellte</button>
+    <button class="admin-tab" data-tab="subs">Vertretung <% if (stats.openSubs) { %>(<%= stats.openSubs %>)<% } %></button>
     <button class="admin-tab" data-tab="billing">Abrechnung <% if (stats.openHours) { %>(<%= String(stats.openHours).replace('.', ',') %> Std.)<% } %></button>
     <button class="admin-tab" data-tab="cities">Städte</button>
   </div>
@@ -106,7 +107,7 @@
                   <div class="row-actions">
                     <button type="button" class="btn btn-success btn-sm"
                       data-newjob-customer="<%= c.id %>" data-city="<%= c.city %>" data-address="<%= c.address %>"
-                      data-title="Alltagshilfe <%= c.name %>">+ Einsatz</button>
+                      data-title="Alltagshilfe <%= c.name %>">+ Auftrag</button>
                     <form action="/admin/customers/<%= c.id %>/toggle" method="post"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-quiet btn-sm"><%= c.active ? 'Deaktivieren' : 'Aktivieren' %></button></form>
                   </div>
                 </td>
@@ -167,11 +168,14 @@
   <div class="tab-panel" id="tab-jobs">
     <div class="table-wrap">
       <table class="clean">
-        <thead><tr><th>Einsatz</th><th>Kunde</th><th>Stadt</th><th>Adresse (intern)</th><th>€/Std.</th><th>Bedarf</th><th>Interesse</th><th>Besetzung</th><th>Status</th><th></th></tr></thead>
+        <thead><tr><th>Auftrag</th><th>Kunde</th><th>Stadt</th><th>Adresse (intern)</th><th>€/Std.</th><th>Bedarf</th><th>Interesse</th><th>Besetzung</th><th>Status</th><th></th></tr></thead>
         <tbody>
           <% for (const j of jobs) { const jc = customers.find(c => c.id === j.customer_id); %>
             <tr>
-              <td><strong><%= j.title %></strong><br><span style="font-size:0.8rem; color:var(--text-tertiary)"><%= j.category %></span></td>
+              <td><strong><%= j.title %></strong><br>
+                <span style="font-size:0.8rem; color:var(--text-tertiary)">
+                  <%= (j.tasks && j.tasks.length) ? j.tasks.join(' · ') : j.category %><% if (j.weekday) { %> · <%= j.weekday %><%= j.start_time ? ' ' + String(j.start_time).slice(0,5) + ' Uhr' : '' %><% } %>
+                </span></td>
               <td style="font-size:0.85rem"><%= jc ? jc.name : '—' %></td>
               <td><span class="tag tag-city"><%= j.city %></span></td>
               <td style="font-size:0.85rem; color:var(--text-secondary)"><%= j.address || '—' %></td>
@@ -193,7 +197,7 @@
               <td>
                 <div class="row-actions">
                   <form action="/admin/jobs/<%= j.id %>/toggle" method="post"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-quiet btn-sm"><%= j.active ? 'Pausieren' : 'Aktivieren' %></button></form>
-                  <form action="/admin/jobs/<%= j.id %>/delete" method="post" data-confirm="Einsatz wirklich löschen? Alle zugehörigen Interessen/Einteilungen werden entfernt."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger btn-sm">Löschen</button></form>
+                  <form action="/admin/jobs/<%= j.id %>/delete" method="post" data-confirm="Auftrag wirklich löschen? Alle zugehörigen Interessen/Einteilungen werden entfernt."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-danger btn-sm">Löschen</button></form>
                 </div>
               </td>
             </tr>
@@ -212,7 +216,7 @@
     <% } else { %>
       <div class="table-wrap">
         <table class="clean">
-          <thead><tr><th></th><th>Name</th><th>Kontakt</th><th>Stadt</th><th>Zeit</th><th>Unterlagen</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th></th><th>Name</th><th>Kontakt</th><th>Stadt</th><th>Zeit &amp; Auslastung</th><th>Lohn</th><th>Unterlagen</th><th>Status</th><th></th></tr></thead>
           <tbody>
             <% for (const s of students) { %>
               <tr>
@@ -224,9 +228,26 @@
                 <td style="font-size:0.85rem"><%= s.email %><br><span style="color:var(--text-tertiary)"><%= s.phone || '—' %></span></td>
                 <td><%= s.city || '—' %></td>
                 <td style="font-size:0.85rem">
-                  <%= s.weekly_hours ? String(s.weekly_hours).replace('.', ',') + ' Std./Wo.' : '—' %>
+                  <% const planned = plannedByStudent[s.id] || 0;
+                     const free = s.weekly_hours ? Math.max(0, Number(s.weekly_hours) - planned) : null; %>
+                  <%= s.weekly_hours ? String(Number(s.weekly_hours)).replace('.', ',') + ' Std./Wo.' : '—' %>
+                  <% if (s.weekly_hours) { %>
+                    <br><span style="color:<%= free > 0 ? 'var(--success)' : 'var(--text-tertiary)' %>">
+                      <%= String(planned).replace('.', ',') %> verplant · <%= String(free).replace('.', ',') %> frei</span>
+                  <% } %>
                   <% if ((s.work_days || []).length) { %><br><span style="color:var(--text-tertiary)"><%= s.work_days.join(', ') %></span><% } %>
-                  <% if (s.availability) { %><br><span style="color:var(--text-tertiary)"><%= s.availability.slice(0, 40) %></span><% } %>
+                  <% if (s.allergies) { %><br><span style="color:var(--warning)">Allergien: <%= s.allergies.slice(0, 40) %></span><% } %>
+                  <% if ((declineCount[s.id] || 0) + (coverCount[s.id] || 0) > 0) { %>
+                    <br><span style="color:var(--text-tertiary)"><%= declineCount[s.id] || 0 %> Absagen · <%= coverCount[s.id] || 0 %> Vertretungen</span>
+                  <% } %>
+                </td>
+                <td>
+                  <form action="/admin/students/<%= s.id %>/wage" method="post" style="display:flex; gap:0.35rem; align-items:center">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>">
+                    <input type="text" name="hourly_wage" inputmode="decimal" style="width:4.6rem; padding:0.4rem 0.6rem; font-size:0.85rem; border:1.5px solid transparent; border-radius:8px; background:var(--bg-subtle)"
+                           value="<%= s.hourly_wage ? Number(s.hourly_wage).toFixed(2).replace('.', ',') : Number(standardWage).toFixed(2).replace('.', ',') %>">
+                    <button class="btn btn-quiet btn-sm" title="Stundenlohn speichern (Bonus möglich)">OK</button>
+                  </form>
                 </td>
                 <td>
                   <% if (s.photo_path) { %><a href="/files/photo/<%= s.id %>" target="_blank" rel="noopener">Foto</a><% } else { %><span style="color:var(--text-tertiary)">—</span><% } %>
@@ -258,6 +279,38 @@
 
   <!-- ===== Abrechnung ===== -->
   <div class="tab-panel" id="tab-billing">
+    <% if (timesheets.length) { %>
+      <h3 style="margin-bottom:0.9rem">Eingereichte Stundenzettel</h3>
+      <div class="table-wrap" style="margin-bottom:2rem">
+        <table class="clean">
+          <thead><tr><th>Monat</th><th>Angestellte:r</th><th>Eingereicht</th><th>Zettel</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <% for (const t of timesheets) { %>
+              <tr>
+                <td><strong><%= t.month %></strong></td>
+                <td><%= t.users.name %></td>
+                <td style="font-size:0.85rem; color:var(--text-tertiary)"><%= fmtDate(t.created_at) %></td>
+                <td><a href="/files/timesheet/<%= t.id %>" target="_blank" rel="noopener">Foto ansehen</a></td>
+                <td>
+                  <% if (t.status === 'approved') { %><span class="badge-status badge-approved">Freigegeben</span>
+                  <% } else if (t.status === 'rejected') { %><span class="badge-status badge-rejected">Zurückgewiesen</span>
+                  <% } else { %><span class="badge-status badge-pending">Zu prüfen</span><% } %>
+                </td>
+                <td>
+                  <% if (t.status === 'submitted') { %>
+                    <div class="row-actions">
+                      <form action="/admin/timesheets/<%= t.id %>/status" method="post"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="status" value="approved"><button class="btn btn-success btn-sm">Freigeben</button></form>
+                      <form action="/admin/timesheets/<%= t.id %>/status" method="post"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="status" value="rejected"><button class="btn btn-danger btn-sm">Zurückweisen</button></form>
+                    </div>
+                  <% } %>
+                </td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+
     <%
       const openEntries = timeEntries.filter(t => t.status === 'open');
       const billedEntries = timeEntries.filter(t => t.status === 'billed');
@@ -275,7 +328,7 @@
         die Einträge landen dann hier zur Abrechnung.</p></div>
     <% } else { %>
       <p style="color:var(--text-secondary); font-size:0.92rem; margin-bottom:1.4rem">
-        Offene Nachweise, konsolidiert je Einsatz. Nach der Abrechnung mit der Pflegekasse
+        Offene Nachweise, konsolidiert je Auftrag. Nach der Abrechnung mit der Pflegekasse
         die Gruppe als „abgerechnet" markieren.
       </p>
       <% for (const [jobId, entries] of byJob) {
@@ -291,7 +344,7 @@
                 <strong style="color:var(--accent)"><%= fmtH(sum) %> Std. offen</strong>
               </span>
             </div>
-            <form action="/admin/billing/settle" method="post" data-confirm="Alle <%= entries.length %> Nachweise dieses Einsatzes als abgerechnet markieren?">
+            <form action="/admin/billing/settle" method="post" data-confirm="Alle <%= entries.length %> Nachweise dieses Auftrags als abgerechnet markieren?">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
               <input type="hidden" name="ids" value="<%= entries.map(t => t.id).join(',') %>">
               <button class="btn btn-success btn-sm">Als abgerechnet markieren</button>
@@ -323,7 +376,7 @@
         </summary>
         <div class="table-wrap" style="margin-top:0.9rem">
           <table class="clean">
-            <thead><tr><th>Datum</th><th>Angestellte:r</th><th>Einsatz</th><th>Stunden</th></tr></thead>
+            <thead><tr><th>Datum</th><th>Angestellte:r</th><th>Auftrag</th><th>Stunden</th></tr></thead>
             <tbody>
               <% for (const t of billedEntries) { %>
                 <tr>
@@ -331,6 +384,59 @@
                   <td><%= t.users.name %></td>
                   <td style="font-size:0.85rem"><%= t.jobs.title %></td>
                   <td><%= fmtH(t.hours) %></td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    <% } %>
+  </div>
+
+
+  <!-- ===== Vertretung ===== -->
+  <div class="tab-panel" id="tab-subs">
+    <% const openSubsList = subs.filter(s => s.status === 'open'); %>
+    <% if (openSubsList.length === 0) { %>
+      <div class="empty-state"><div class="glyph"><svg class="ico"><use href="#i-users"/></svg></div>
+        <p>Keine offenen Vertretungen. Sagt jemand einen Termin ab, erscheint er hier.</p></div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="clean">
+          <thead><tr><th>Auftrag</th><th>Termin</th><th>Abgesagt von</th><th>Notiz</th><th></th></tr></thead>
+          <tbody>
+            <% for (const s of openSubsList) { %>
+              <tr>
+                <td><strong><%= s.jobs.title %></strong><br><span class="tag tag-city"><%= s.jobs.city %></span></td>
+                <td><%= fmtDate(s.work_date) %><% if (s.jobs.start_time) { %> · <%= String(s.jobs.start_time).slice(0, 5) %> Uhr<% } %></td>
+                <td><%= s.users.name %></td>
+                <td style="font-size:0.85rem; color:var(--text-secondary)"><%= s.note || '—' %></td>
+                <td>
+                  <div class="row-actions">
+                    <form action="/admin/subs/<%= s.id %>/broadcast" method="post"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-success btn-sm">Anfrage an bis zu 10 senden</button></form>
+                    <form action="/admin/subs/<%= s.id %>/cancel" method="post" data-confirm="Vertretungssuche wirklich schließen?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-quiet btn-sm">Schließen</button></form>
+                  </div>
+                </td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+    <% const doneSubs = subs.filter(s => s.status !== 'open'); %>
+    <% if (doneSubs.length) { %>
+      <details style="margin-top:1.5rem">
+        <summary style="cursor:pointer; font-weight:600; color:var(--text-secondary); font-size:0.92rem">Erledigte Vertretungen (<%= doneSubs.length %>)</summary>
+        <div class="table-wrap" style="margin-top:0.9rem">
+          <table class="clean">
+            <thead><tr><th>Auftrag</th><th>Termin</th><th>Abgesagt von</th><th>Status</th></tr></thead>
+            <tbody>
+              <% for (const s of doneSubs) { %>
+                <tr>
+                  <td><%= s.jobs.title %></td>
+                  <td><%= fmtDate(s.work_date) %></td>
+                  <td><%= s.users.name %></td>
+                  <td><% if (s.status === 'filled') { %><span class="badge-status badge-approved">Übernommen</span><% } else { %><span class="badge-status badge-rejected">Geschlossen</span><% } %></td>
                 </tr>
               <% } %>
             </tbody>
@@ -426,9 +532,16 @@
     </select>
   </div>
   <div class="field">
-    <label for="cBudget">Budget/Monat (€)</label>
-    <input type="number" id="cBudget" name="budget_monthly" step="0.01" min="0" placeholder="131,00">
-  </div>
+            <label for="cBudget">Budget/Monat (Entlastungsbetrag)</label>
+            <input type="text" id="cBudget" name="budget_monthly" inputmode="decimal" value="131,00"
+                   pattern="[0-9]{1,4}([,.][0-9]{1,2})?" data-errmsg="Bitte einen Betrag wie 131,00 eingeben.">
+          </div>
+          <div class="field">
+            <label for="cExtra">Privat-Zusatzbudget (optional)</label>
+            <input type="text" id="cExtra" name="extra_budget" inputmode="decimal" placeholder="z. B. 100,00"
+                   pattern="[0-9]{1,4}([,.][0-9]{1,2})?" data-errmsg="Bitte einen Betrag wie 100,00 eingeben.">
+            <div class="hint">Eigenes Budget über den Entlastungsbetrag hinaus — wird dem Kunden in Rechnung gestellt.</div>
+          </div>
 </div>
 <div class="field">
   <label>Bedarf</label>
@@ -456,7 +569,7 @@
     <form action="/admin/jobs" method="post">
       <div class="modal-head">
         <div>
-          <h3 id="modalJobTitle">Neuen Einsatz anlegen</h3>
+          <h3 id="modalJobTitle">Neuen Auftrag anlegen</h3>
           <p class="modal-sub">Gehört idealerweise zu einem Kunden</p>
         </div>
         <button type="button" class="modal-close" data-modal-close aria-label="Schließen">
@@ -508,15 +621,13 @@
 </div>
 <div class="field-row">
   <div class="field">
-    <label for="category">Kategorie</label>
-    <select id="category" name="category">
-      <option>Unterhaltsreinigung</option>
-      <option>Grundreinigung</option>
-      <option>Fensterreinigung</option>
-      <option>Küchenhygiene</option>
-      <option>Außenanlagen</option>
-    </select>
-  </div>
+            <label>Tätigkeiten (Mehrfachauswahl — was der Kunde erwartet)</label>
+            <div class="calc-needs">
+              <% for (const t of jobTasks) { %>
+                <label class="chip chip-check"><input type="checkbox" name="tasks" value="<%= t %>"> <%= t %></label>
+              <% } %>
+            </div>
+          </div>
   <div class="field">
     <label for="schedule">Wunschzeiten (frei)</label>
     <input type="text" id="schedule" name="schedule" placeholder="z. B. vormittags, nicht dienstags">
@@ -538,19 +649,32 @@
     <input type="number" id="hours_per_week" name="hours_per_week" step="0.5" min="0.5" max="40" placeholder="z. B. 2">
     <div class="hint">Wird mit dem Zeitkontingent der Angestellten abgeglichen.</div>
   </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="jobWeekday">Fester Wochentag (für Termine & Vertretung)</label>
+            <select id="jobWeekday" name="weekday">
+              <option value="">Noch offen</option>
+              <% for (const d of weekdays) { %><option value="<%= d %>"><%= d %></option><% } %>
+            </select>
+          </div>
+          <div class="field">
+            <label for="jobTime">Uhrzeit</label>
+            <input type="time" id="jobTime" name="start_time">
+            <div class="hint">Grundlage für die Termin-Übersicht der Angestellten.</div>
+          </div>
+        </div>
 </div>
 <div class="field-row">
-  <div class="field">
-    <label for="hourly_pay">Vergütung (€/Std.)</label>
-    <input type="text" id="hourly_pay" name="hourly_pay" inputmode="decimal" value="15,00"
-           pattern="[0-9]{1,3}([,\.][0-9]{1,2})?" data-errmsg="Bitte einen Betrag wie 16,50 eingeben.">
-    <div class="hint">Frei wählbar, mit Komma — z. B. 16,50</div>
-  </div>
-  <div class="field">
-    <label for="max_students">Teamgröße (max.)</label>
-    <input type="number" id="max_students" name="max_students" min="1" max="20" value="3">
-  </div>
-</div>
+          <div class="field">
+            <label>Vergütung</label>
+            <input type="text" value="Standardlohn <%= standardWage.toFixed(2).replace('.', ',') %> €/Std." disabled>
+            <div class="hint">Einheitlicher Lohn für alle — individuell anpassbar im Tab „Angestellte".</div>
+          </div>
+          <div class="field">
+            <label for="max_students">Teamgröße (max.)</label>
+            <input type="number" id="max_students" name="max_students" min="1" max="20" value="3">
+          </div>
+        </div>
 <div class="field">
   <label for="requirements">Voraussetzungen</label>
   <input type="text" id="requirements" name="requirements" placeholder="z. B. Zuverlässigkeit, keine Vorkenntnisse nötig">
@@ -558,7 +682,7 @@
       </div>
       <div class="modal-foot">
         <button type="button" class="btn btn-quiet" data-modal-close>Abbrechen</button>
-        <button type="submit" class="btn btn-primary">Einsatz erstellen</button>
+        <button type="submit" class="btn btn-primary">Auftrag erstellen</button>
       </div>
     </form>
   </div>

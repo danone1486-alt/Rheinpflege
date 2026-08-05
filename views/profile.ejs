@@ -67,6 +67,54 @@
     </div>
   </div>
 
+
+  <% if (user.status === 'approved' && (upcoming.length || openSubs.length)) { %>
+  <section style="margin-bottom:3rem">
+    <% if (upcoming.length) { %>
+      <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Deine nächsten Termine</h2>
+      <div class="timeline card" style="padding:1.2rem 1.4rem; max-width:680px">
+        <% for (const t of upcoming) { %>
+          <div class="timeline-item">
+            <span class="timeline-when"><b><%= t.label %></b><br><span><%= t.job.weekday %><%= t.job.start_time ? ', ' + String(t.job.start_time).slice(0,5) + ' Uhr' : '' %></span></span>
+            <div class="timeline-body">
+              <b><%= t.job.title %></b>
+              <span style="color:var(--text-tertiary); font-size:0.82rem"><%= t.job.city %><%= t.job.hours_per_week ? ' · ' + String(t.job.hours_per_week).replace('.', ',') + ' Std.' : '' %></span>
+            </div>
+            <form action="/profile/decline" method="post" data-confirm="Diesen Termin wirklich absagen? Wir suchen dann eine Vertretung — bitte nur im Notfall.">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <input type="hidden" name="job_id" value="<%= t.job.id %>">
+              <input type="hidden" name="work_date" value="<%= t.when.toISOString().slice(0, 10) %>">
+              <button class="btn btn-quiet btn-sm">Kann nicht</button>
+            </form>
+          </div>
+        <% } %>
+      </div>
+    <% } %>
+
+    <% if (openSubs.length) { %>
+      <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin:2rem 0 1rem">Vertretung gesucht — übernimm einen Termin</h2>
+      <div class="job-grid" style="padding-bottom:0">
+        <% for (const s of openSubs) { %>
+          <div class="card job-card">
+            <div class="top"><h3><%= s.jobs.title %></h3></div>
+            <div class="job-meta">
+              <span class="tag tag-city"><svg class="ico"><use href="#i-pin"/></svg> <%= s.jobs.city %></span>
+              <span class="tag"><svg class="ico"><use href="#i-cal"/></svg> <%= fmtDate(s.work_date) %><%= s.jobs.start_time ? ' · ' + String(s.jobs.start_time).slice(0,5) + ' Uhr' : '' %></span>
+              <% if (s.jobs.hours_per_week) { %><span class="tag"><%= String(s.jobs.hours_per_week).replace('.', ',') %> Std.</span><% } %>
+            </div>
+            <% if ((s.jobs.tasks || []).length) { %><p class="desc" style="font-size:0.85rem"><%= s.jobs.tasks.join(' · ') %></p><% } %>
+            <form action="/profile/substitute/<%= s.id %>" method="post">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="btn btn-primary btn-sm">Termin übernehmen</button>
+            </form>
+            <p class="hint">Wer zuerst zusagt, übernimmt — Adresse gibt’s direkt danach.</p>
+          </div>
+        <% } %>
+      </div>
+    <% } %>
+  </section>
+  <% } %>
+
   <%# ===== 3. Verfügbarkeit: Arbeitstage + Zeitkontingent (0,5-h-Takt) ===== %>
   <section style="margin-bottom:3rem">
     <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Deine Verfügbarkeit</h2>
@@ -106,11 +154,11 @@
   <% if (user.status === 'approved') { %>
   <%# ===== 4. Zugewiesene Jobs ===== %>
   <section style="margin-bottom:3rem">
-    <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Deine Einsätze</h2>
+    <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Deine Aufträge</h2>
     <% if (assigned.length === 0) { %>
       <div class="empty-state card">
         <div class="glyph"><svg class="ico"><use href="#i-folder"/></svg></div>
-        <p>Noch keine Einteilung. Aktiviere dein Interesse unter <a href="/jobs">Jobangebote</a> — wir melden uns!</p>
+        <p>Noch keine Aufträge. Aktiviere dein Interesse unter <a href="/jobs">Jobangebote</a> — wir melden uns!</p>
       </div>
     <% } else { %>
       <div class="job-grid" style="padding-bottom:0">
@@ -211,6 +259,56 @@
     </div>
   </section>
 
+
+    <div class="grid-2" style="align-items:start; margin-top:1.4rem">
+      <form class="card" action="/profile/timesheet" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <h3 style="margin-bottom:0.6rem">Monats-Stundenzettel hochladen</h3>
+        <p style="color:var(--text-secondary); font-size:0.88rem; margin-bottom:1.1rem">
+          Lass den Zettel vom Kunden <strong>unterschreiben</strong> und lade am Monatsende
+          ein Foto hoch — ohne Zettel keine Auszahlung (Nachweis für die Pflegekasse).
+        </p>
+        <div class="field-row">
+          <div class="field">
+            <label for="tsMonth">Monat</label>
+            <input type="month" id="tsMonth" name="month" required>
+          </div>
+          <div class="field">
+            <label>Foto des Zettels</label>
+            <div class="file-drop" data-label="Foto auswählen oder hierher ziehen">
+              <input type="file" name="sheet" accept="image/jpeg,image/png,image/webp" required data-errmsg="Bitte ein Foto des unterschriebenen Zettels auswählen.">
+              <span>Foto auswählen oder hierher ziehen</span>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Stundenzettel einreichen</button>
+      </form>
+      <div class="card">
+        <h3 style="margin-bottom:0.9rem">Deine Stundenzettel</h3>
+        <% if (!timesheets.length) { %>
+          <p style="color:var(--text-tertiary); font-size:0.92rem">Noch keiner eingereicht.</p>
+        <% } else { %>
+          <div class="table-wrap" style="border:none">
+            <table class="clean">
+              <thead><tr><th>Monat</th><th>Status</th></tr></thead>
+              <tbody>
+                <% for (const t of timesheets) { %>
+                  <tr>
+                    <td><a href="/files/timesheet/<%= t.id %>" target="_blank" rel="noopener"><%= t.month %></a></td>
+                    <td>
+                      <% if (t.status === 'approved') { %><span class="badge-status badge-approved">Freigegeben</span>
+                      <% } else if (t.status === 'rejected') { %><span class="badge-status badge-rejected">Bitte neu einreichen</span>
+                      <% } else { %><span class="badge-status badge-pending">Wird geprüft</span><% } %>
+                    </td>
+                  </tr>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
   <%# ===== 6. Aktiviertes Interesse ===== %>
   <section style="margin-bottom:3rem">
     <h2 style="font-size:1.3rem; font-weight:700; letter-spacing:-0.02em; margin-bottom:1rem">Aktiviertes Interesse</h2>
@@ -250,7 +348,7 @@
         <div style="color:var(--text-secondary); font-size:0.92rem"><%= user.email %><%= user.phone ? ' · ' + user.phone : '' %><%= user.city ? ' · ' + user.city : '' %></div>
         <div style="color:var(--text-secondary); font-size:0.92rem; margin-top:0.2rem">
           <% if (user.work_days.length) { %><%= user.work_days.join(', ') %><% } %>
-          <% if (user.weekly_hours) { %> · <strong><%= String(Number(user.weekly_hours)).replace('.', ',') %> Std./Woche</strong><% } %>
+          <% if (user.weekly_hours) { %> · <strong><%= String(Number(user.weekly_hours)).replace('.', ',') %> Std./Woche</strong><% } %> · Stundenlohn <strong><%= wage.toFixed(2).replace('.', ',') %> €</strong>
           <% if (user.german_level) { %> · Deutsch <strong><%= user.german_level %></strong> (<%= germanLevels[user.german_level] %>)<% } %>
         </div>
         <div style="margin-top:0.5rem">

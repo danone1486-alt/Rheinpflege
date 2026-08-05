@@ -81,12 +81,16 @@
     const av = el('span', 'avatar', app.name.charAt(0).toUpperCase());
     const info = el('div', 'info');
     const detail = [app.studentCity || '—'];
-    if (app.weeklyHours) detail.push(String(app.weeklyHours).replace('.', ',') + ' Std./Wo.');
+    if (app.weeklyHours) {
+      const free = Math.max(0, Number(app.weeklyHours) - Number(app.plannedHours || 0));
+      detail.push(String(free).replace('.', ',') + ' von ' + String(app.weeklyHours).replace('.', ',') + ' Std. frei');
+    }
     if (app.germanLevel) detail.push('Deutsch ' + app.germanLevel);
     info.append(el('div', 'n', app.name), el('div', 'c', detail.join(' · ')));
     const hints = [];
     if (app.workDays?.length) hints.push(app.workDays.join(', '));
     if (app.availability) hints.push(app.availability);
+    if (app.allergies) hints.push('Allergien: ' + app.allergies);
     if (hints.length) info.title = 'Verfügbar: ' + hints.join(' · ');
     chip.append(av, info);
 
@@ -99,7 +103,7 @@
           const a = state.applications.find(x => x.jobId === app.jobId && x.studentId === app.studentId);
           if (a) a.status = 'interested';
           render();
-          toast(`${app.name} wurde aus dem Einsatz entfernt.`);
+          toast(`${app.name} wurde aus dem Auftrag entfernt.`);
         } catch (e) { toast(e.message, true); }
       });
       chip.appendChild(btn);
@@ -151,7 +155,7 @@
         const job = state.jobs.find(j => j.id === payload.jobId);
         if (!job) return;
         if (job.city !== pin.city) {
-          return toast(`Diese Person hat sich für einen Einsatz in ${job.city} gemeldet.`, true);
+          return toast(`Diese Person hat sich für einen Auftrag in ${job.city} gemeldet.`, true);
         }
         const app = state.applications.find(a => a.jobId === payload.jobId && a.studentId === payload.studentId);
         if (app) assign(app);
@@ -198,8 +202,8 @@
       const glyph = el('div', 'glyph');
       glyph.appendChild(ico('folder'));
       empty.append(glyph, el('p', null, cityFilter
-        ? `Keine aktiven Einsätze in ${cityFilter} — tippe den Pin erneut, um alle zu sehen.`
-        : 'Keine aktiven Einsätze. Lege zuerst im Dashboard einen Einsatz an.'));
+        ? `Keine aktiven Aufträge in ${cityFilter} — tippe den Pin erneut, um alle zu sehen.`
+        : 'Keine aktiven Aufträge. Lege zuerst im Dashboard einen Auftrag an.'));
       boardCols.appendChild(empty);
       return;
     }
@@ -215,7 +219,8 @@
       head.appendChild(el('h4', null, job.title));
       const meta = el('div', 'meta');
       meta.appendChild(withIcon(el('span', 'tag tag-city'), 'pin', job.city));
-      meta.appendChild(el('span', 'tag', job.hourly_pay.toFixed(2).replace('.', ',') + ' €/Std.'));
+      if (job.tasks?.length) meta.appendChild(el('span', 'tag', job.tasks.slice(0, 3).join(' · ')));
+      if (job.weekday) meta.appendChild(withIcon(el('span', 'tag'), 'cal', job.weekday + (job.start_time ? ' ' + String(job.start_time).slice(0, 5) : '')));
       if (job.hours_per_week) {
         meta.appendChild(withIcon(el('span', 'tag'), 'clock',
           String(job.hours_per_week).replace('.', ',') + ' Std. · ' + job.visit_interval));
@@ -249,7 +254,7 @@
         let payload;
         try { payload = JSON.parse(e.dataTransfer.getData('text/plain')); } catch { return; }
         if (payload.jobId !== job.id) {
-          return toast('Interessenten können nur dem Einsatz zugeteilt werden, für den sie sich gemeldet haben.', true);
+          return toast('Interessenten können nur dem Auftrag zugeteilt werden, für den sie sich gemeldet haben.', true);
         }
         if (isFull) return toast(`Team ist voll (max. ${job.max_students}).`, true);
         try {

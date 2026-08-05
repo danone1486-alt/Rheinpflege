@@ -309,6 +309,36 @@ async function requireApproved(req, res, next) {
 // Hilfebedarf-Kategorien (Kunden-Funnel) — eine Quelle für Formular & Validierung
 const NEED_OPTIONS = ['Haushalt', 'Einkauf', 'Begleitung', 'Gesellschaft', 'Reinigung'];
 
+// Beschluss Gründungsgespräch: einheitlicher Standard-Stundenlohn, individuell anpassbar
+const STANDARD_WAGE = 16.00;
+
+// Tätigkeiten je Auftrag (Mehrfachauswahl) — der Kunde definiert, Angestellte
+// nehmen den Auftrag als Ganzes an oder nicht
+const JOB_TASKS = ['Reinigung', 'Küche & Haushalt', 'Wäsche & Bügeln', 'Fenster putzen',
+  'Einkaufen', 'Besorgungen', 'Begleitung', 'Gesellschaft'];
+
+// Termin-Helfer: nächstes Vorkommen eines Wochentermins + relative Beschriftung
+const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+const WEEKDAY_IDX = { So: 0, Mo: 1, Di: 2, Mi: 3, Do: 4, Fr: 5, Sa: 6 };
+function nextOccurrence(weekday, startTime) {
+  if (!WEEKDAY_IDX.hasOwnProperty(weekday)) return null;
+  const now = new Date();
+  const d = new Date(now);
+  const [h, m] = String(startTime || '09:00').split(':').map(Number);
+  d.setHours(h || 9, m || 0, 0, 0);
+  let diff = (WEEKDAY_IDX[weekday] - d.getDay() + 7) % 7;
+  if (diff === 0 && d <= now) diff = 7;
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+function relLabel(date) {
+  const hrs = Math.round((date - new Date()) / 3600000);
+  if (hrs < 1) return 'gleich';
+  if (hrs < 24) return `in ${hrs} Std.`;
+  const days = Math.round(hrs / 24);
+  return days === 1 ? 'morgen' : `in ${days} Tagen`;
+}
+
 const slugify = s => String(s).toLowerCase().trim()
   .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -525,8 +555,13 @@ app.post('/register', authLimiter, (req, res) => {
       req.flash('error', 'Bitte Name und eine gültige E-Mail-Adresse angeben.');
       return res.redirect('/register');
     }
-    if (phone && !validPhone(phone)) {
-      req.flash('error', 'Bitte eine gültige Telefonnummer angeben (oder das Feld leer lassen).');
+    // Telefon ist Pflicht — wir rufen jede:n Bewerber:in vor der Freischaltung an
+    if (!phone || !validPhone(phone)) {
+      req.flash('error', 'Bitte eine gültige Telefonnummer angeben — wir melden uns vor der Freischaltung telefonisch.');
+      return res.redirect('/register');
+    }
+    if (req.body.tasks_ok !== 'on') {
+      req.flash('error', 'Bitte bestätige, dass du mit den möglichen Tätigkeiten einverstanden bist.');
       return res.redirect('/register');
     }
     if (password.length < 8) {
@@ -577,8 +612,9 @@ app.post('/register', authLimiter, (req, res) => {
       const { error } = await supabase.from('users').insert({
         name, email, phone, city, photo_path: photo, cv_path: cv, auth_id: created.user.id,
         weekly_hours: weeklyHoursRaw >= 0.5 && weeklyHoursRaw <= 40 ? weeklyHoursRaw : null,
-        availability: String(req.body.availability || '').trim().slice(0, 300),
         german_level: req.body.german_level,
+        allergies: String(req.body.allergies || '').trim().slice(0, 200),
+        hourly_wage: STANDARD_WAGE,
       });
       if (error) {
         await supabase.auth.admin.deleteUser(created.user.id).catch(() => {});
@@ -710,11 +746,11 @@ app.get('/jobs', requireAuth, requireApproved, async (req, res) => {
 app.post('/jobs/:id/interest', requireAuth, requireApproved, async (req, res) => {
   const job = must(await supabase.from('jobs')
     .select('id,max_students').eq('id', req.params.id).eq('active', true).maybeSingle());
-  if (!job) { req.flash('error', 'Einsatz nicht gefunden.'); return res.redirect('/jobs'); }
+  if (!job) { req.flash('error', 'Jobangebot nicht gefunden.'); return res.redirect('/jobs'); }
   const { error } = await supabase.from('applications')
     .insert({ job_id: job.id, student_id: req.session.userId });
   if (error) {
-    req.flash('error', 'Du hast dein Interesse für diesen Einsatz bereits aktiviert.');
+    req.flash('error', 'Du hast dein Interesse für dieses Jobangebot bereits aktiviert.');
   } else {
     req.flash('success', 'Interesse aktiviert – wir melden uns, sobald du eingeteilt wirst.');
   }
@@ -727,7 +763,7 @@ app.post('/jobs/:id/withdraw', requireAuth, requireApproved, async (req, res) =>
     .eq('status', 'interested').select('id'));
   const changed = deleted.length > 0;
   req.flash(changed ? 'success' : 'error',
-    changed ? 'Interesse zurückgezogen.' : 'Bereits eingeteilte Einsätze kannst du nur über uns absagen.');
+    changed ? 'Interesse zurückgezogen.' : 'Bereits eingeteilte Aufträge kannst du nur über uns absagen.');
   res.redirect('/jobs');
 });
 
@@ -739,33 +775,44 @@ function payoutDateFor(workDate) {
 
 app.get('/profile', requireAuth, async (req, res) => {
   const user = must(await supabase.from('users')
-    .select('id,name,email,phone,city,status,photo_path,cv_path,weekly_hours,availability,work_days,german_level,paused,created_at')
+    .select('id,name,email,phone,city,status,photo_path,cv_path,weekly_hours,availability,work_days,german_level,hourly_wage,allergies,paused,created_at')
     .eq('id', req.session.userId).single());
-  // Volle Adresse NUR für zugewiesene Einsätze
+  const wage = Number(user.hourly_wage) || STANDARD_WAGE;
+
+  // Volle Adresse NUR für zugewiesene Aufträge
   const assignedRows = must(await supabase.from('applications')
     .select('assigned_at, jobs!inner(*)')
     .eq('student_id', req.session.userId).eq('status', 'assigned').eq('jobs.active', true)
     .order('assigned_at', { ascending: false }));
   const assigned = assignedRows.map(r => ({ ...r.jobs, assigned_at: r.assigned_at }));
 
+  // Timeline: kommende Termine (Aufträge mit festem Wochentermin), nächste zuerst
+  const upcoming = assigned
+    .filter(j => j.weekday)
+    .map(j => {
+      const when = nextOccurrence(j.weekday, j.start_time);
+      return when ? { job: j, when, label: relLabel(when) } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.when - b.when);
+
   const interestedRows = must(await supabase.from('applications')
-    .select('created_at, jobs!inner(id,title,city,hourly_pay,schedule,category)')
+    .select('created_at, jobs!inner(id,title,city,schedule,category,tasks)')
     .eq('student_id', req.session.userId).eq('status', 'interested').eq('jobs.active', true)
     .order('created_at', { ascending: false }));
   const interested = interestedRows.map(r => r.jobs);
 
-  // Eigene Einsatz-Nachweise inkl. Verdienst & Auszahlungs-Prognose
+  // Nachweise: Verdienst nach PERSONENLOHN (Beschluss: Standardlohn je Angestellte:r)
   const entryRows = must(await supabase.from('time_entries')
-    .select('id,work_date,hours,note,status, jobs!inner(id,title,city,hourly_pay)')
+    .select('id,work_date,hours,note,status, jobs!inner(id,title,city)')
     .eq('student_id', req.session.userId)
     .order('work_date', { ascending: false }).limit(50));
   const timeEntries = entryRows.map(t => ({
     ...t,
-    amount: Number(t.hours) * Number(t.jobs.hourly_pay),
+    amount: Number(t.hours) * wage,
     payoutDate: payoutDateFor(t.work_date),
   }));
 
-  // Verdienst-Übersicht: aktueller Monat + insgesamt offen
   const now = new Date();
   const thisMonth = timeEntries.filter(t => {
     const d = new Date(t.work_date);
@@ -777,7 +824,123 @@ app.get('/profile', requireAuth, async (req, res) => {
     nextPayout: timeEntries.length ? payoutDateFor(timeEntries[0].work_date) : null,
   };
 
-  res.render('profile', { title: 'Profil – CleanTeam', user, assigned, interested, timeEntries, earnings });
+  // Offene Vertretungen, die diese Person übernehmen könnte (nicht die eigenen)
+  const openSubs = user.status === 'approved' && !user.paused
+    ? must(await supabase.from('substitution_requests')
+        .select('id,work_date,note, jobs!inner(id,title,city,weekday,start_time,tasks,hours_per_week)')
+        .eq('status', 'open').neq('student_id', user.id)
+        .order('work_date').limit(10))
+        .filter(s => s.jobs.city === user.city || interested.some(j => j.id === s.jobs.id))
+    : [];
+
+  // Eigene Stundenzettel
+  const timesheets = must(await supabase.from('timesheets')
+    .select('id,month,status,created_at')
+    .eq('student_id', user.id).order('month', { ascending: false }).limit(12));
+
+  res.render('profile', {
+    title: 'Profil – CleanTeam',
+    user, wage, assigned, upcoming, interested, timeEntries, earnings, openSubs, timesheets,
+  });
+});
+
+// Termin ablehnen → Vertretung gesucht
+app.post('/profile/decline', requireAuth, async (req, res) => {
+  const jobId = parseInt(req.body.job_id, 10);
+  const workDate = String(req.body.work_date || '');
+  const assignedApp = Number.isInteger(jobId) ? must(await supabase.from('applications')
+    .select('id').eq('job_id', jobId).eq('student_id', req.session.userId)
+    .eq('status', 'assigned').maybeSingle()) : null;
+  if (!assignedApp || Number.isNaN(new Date(workDate).getTime())) {
+    req.flash('error', 'Termin nicht gefunden.');
+    return res.redirect('/profile');
+  }
+  const { error } = await supabase.from('substitution_requests').insert({
+    job_id: jobId, student_id: req.session.userId, work_date: workDate,
+    note: String(req.body.note || '').trim().slice(0, 300),
+  });
+  if (error) {
+    req.flash('error', 'Für diesen Termin läuft bereits eine Vertretungssuche.');
+    return res.redirect('/profile');
+  }
+  mailer.substitutionNeededAdminNotice(ADMIN_EMAIL, { studentName: req.session.name, jobId, workDate });
+  n8n.notify('substitution.needed', { jobId, studentId: req.session.userId, workDate });
+  req.flash('success', 'Alles klar — wir suchen eine Vertretung für diesen Termin. Danke für die frühe Info!');
+  res.redirect('/profile');
+});
+
+// Vertretung übernehmen (wer zuerst zusagt, bekommt den Termin)
+app.post('/profile/substitute/:id', requireAuth, async (req, res) => {
+  const me = must(await supabase.from('users').select('id,name,status,paused')
+    .eq('id', req.session.userId).maybeSingle());
+  if (me?.status !== 'approved' || me.paused) {
+    req.flash('error', 'Vertretungen kannst du nur übernehmen, wenn du freigeschaltet und nicht pausiert bist.');
+    return res.redirect('/profile');
+  }
+  // Atomar: nur die/der Erste bekommt den Zuschlag
+  const claimed = must(await supabase.from('substitution_requests')
+    .update({ status: 'filled', filled_by: me.id })
+    .eq('id', req.params.id).eq('status', 'open').neq('student_id', me.id)
+    .select('id,job_id,work_date, jobs!inner(title,address,schedule,hourly_pay)'));
+  if (!claimed.length) {
+    req.flash('error', 'Diese Vertretung ist leider schon vergeben.');
+    return res.redirect('/profile');
+  }
+  const sub = claimed[0];
+  // Zuweisung zum Auftrag sicherstellen (Adresse wird dadurch sichtbar)
+  const existing = must(await supabase.from('applications').select('id,status')
+    .eq('job_id', sub.job_id).eq('student_id', me.id).maybeSingle());
+  if (existing) {
+    must(await supabase.from('applications').update({ status: 'assigned', assigned_at: new Date().toISOString() })
+      .eq('id', existing.id));
+  } else {
+    must(await supabase.from('applications').insert({
+      job_id: sub.job_id, student_id: me.id, status: 'assigned', assigned_at: new Date().toISOString(),
+    }));
+  }
+  mailer.substitutionFilledAdminNotice(ADMIN_EMAIL, { name: me.name, jobTitle: sub.jobs.title, workDate: sub.work_date });
+  n8n.notify('substitution.filled', { subId: sub.id, jobId: sub.job_id, studentId: me.id });
+  req.flash('success', `Stark — du übernimmst den Termin am ${fmtDate(sub.work_date)}. Alle Details stehen jetzt in deinen Aufträgen.`);
+  res.redirect('/profile');
+});
+
+// Monats-Stundenzettel hochladen (Foto, vom Kunden unterschrieben)
+const sheetUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+      return cb(new Error('Bitte ein Foto (JPG/PNG/WebP) hochladen.'));
+    }
+    cb(null, true);
+  },
+});
+
+app.post('/profile/timesheet', requireAuth, (req, res) => {
+  sheetUpload.single('sheet')(req, res, async err => {
+    if (err) { req.flash('error', err.message); return res.redirect('/profile'); }
+    if (req.body._csrf !== req.session.csrf) {
+      req.flash('error', 'Die Sitzung ist abgelaufen. Bitte versuche es erneut.');
+      return res.redirect('/profile');
+    }
+    const month = String(req.body.month || '');
+    if (!/^\d{4}-\d{2}$/.test(month) || !req.file) {
+      req.flash('error', 'Bitte Monat wählen und ein Foto des unterschriebenen Stundenzettels anhängen.');
+      return res.redirect('/profile');
+    }
+    const filePath = await storage.uploadTimesheet(req.file.buffer);
+    const { error } = await supabase.from('timesheets').upsert(
+      { student_id: req.session.userId, month, file_path: filePath, status: 'submitted' },
+      { onConflict: 'student_id,month' });
+    if (error) {
+      storage.removeInBackground([filePath]);
+      req.flash('error', 'Stundenzettel konnte nicht gespeichert werden. Bitte erneut versuchen.');
+      return res.redirect('/profile');
+    }
+    n8n.notify('timesheet.submitted', { studentId: req.session.userId, month });
+    req.flash('success', `Stundenzettel für ${month} hochgeladen — wir prüfen ihn und geben ihn zur Abrechnung frei.`);
+    res.redirect('/profile');
+  });
 });
 
 // Verfügbarkeit selbst pflegen: Arbeitstage + Zeitkontingent (0,5-h-Takt)
@@ -881,23 +1044,43 @@ function serveUserFile(kind) {
 app.get('/files/photo/:userId', requireAuth, serveUserFile('photo'));
 app.get('/files/cv/:userId', requireAuth, serveUserFile('cv'));
 
+// Stundenzettel-Foto (Eigentümer:in oder Admin)
+app.get('/files/timesheet/:id', requireAuth, async (req, res) => {
+  const sheet = must(await supabase.from('timesheets').select('student_id,file_path')
+    .eq('id', req.params.id).maybeSingle());
+  if (!sheet) return res.status(404).end();
+  if (sheet.student_id !== req.session.userId && req.session.role !== 'admin') {
+    return res.status(403).end();
+  }
+  const file = await storage.download(sheet.file_path);
+  if (!file) return res.status(404).end();
+  res.type(file.contentType);
+  res.send(file.buffer);
+});
+
 // ============================================================
 // Admin
 // ============================================================
 app.get('/admin', requireAdmin, async (req, res) => {
-  const [pendingRes, studentsRes, jobsRes, assignRes, leadsRes, customersRes, citiesRes, entriesRes] = await Promise.all([
+  const [pendingRes, studentsRes, jobsRes, assignRes, leadsRes, customersRes, citiesRes, entriesRes, subsRes, sheetsRes] = await Promise.all([
     supabase.from('users').select('*')
       .eq('status', 'pending').eq('role', 'student').order('created_at'),
-    supabase.from('users').select('id,name,email,phone,city,status,photo_path,cv_path,weekly_hours,availability,work_days,german_level,paused,created_at')
+    supabase.from('users').select('id,name,email,phone,city,status,photo_path,cv_path,weekly_hours,availability,work_days,german_level,hourly_wage,allergies,paused,created_at')
       .eq('role', 'student').neq('status', 'pending').order('created_at', { ascending: false }),
     supabase.from('jobs_overview').select('*').order('created_at', { ascending: false }),
-    supabase.from('applications').select('id', { count: 'exact', head: true }).eq('status', 'assigned'),
+    supabase.from('applications').select('job_id,student_id').eq('status', 'assigned'),
     supabase.from('leads').select('*').order('created_at', { ascending: false }),
     supabase.from('customers').select('*').order('created_at', { ascending: false }),
     supabase.from('cities').select('*').order('name'),
     supabase.from('time_entries')
-      .select('id,work_date,hours,note,status,created_at, jobs!inner(id,title,city,customer_id), users!inner(id,name)')
+      .select('id,work_date,hours,note,status,created_at, jobs!inner(id,title,city,customer_id), users!inner(id,name,hourly_wage)')
       .order('work_date', { ascending: false }).limit(300),
+    supabase.from('substitution_requests')
+      .select('id,work_date,note,status,created_at,filled_by, jobs!inner(id,title,city,weekday,start_time), users!substitution_requests_student_id_fkey(id,name)')
+      .order('created_at', { ascending: false }).limit(100),
+    supabase.from('timesheets')
+      .select('id,month,status,created_at, users!inner(id,name)')
+      .order('created_at', { ascending: false }).limit(100),
   ]);
   const pending = must(pendingRes);
   const students = must(studentsRes);
@@ -906,19 +1089,98 @@ app.get('/admin', requireAdmin, async (req, res) => {
   const customers = must(customersRes);
   const cities = must(citiesRes);
   const timeEntries = must(entriesRes);
+  const subs = must(subsRes);
+  const timesheets = must(sheetsRes);
+
+  // Ressourcen-Planung: verplante Stunden je Angestellte:r (Summe hours_per_week
+  // der zugewiesenen Aufträge) → Rest-Kontingent
+  const assignments = must(assignRes);
+  const plannedByStudent = {};
+  for (const a of assignments) {
+    const job = jobs.find(j => j.id === a.job_id);
+    plannedByStudent[a.student_id] = (plannedByStudent[a.student_id] || 0) + Number(job?.hours_per_week || 0);
+  }
+  // Absagen / übernommene Vertretungen je Person (interne Bewertung)
+  const declineCount = {}, coverCount = {};
+  for (const s of subs) {
+    declineCount[s.users.id] = (declineCount[s.users.id] || 0) + 1;
+    if (s.filled_by) coverCount[s.filled_by] = (coverCount[s.filled_by] || 0) + 1;
+  }
+
   const stats = {
     activeJobs: jobs.filter(j => j.active).length,
     pendingCount: pending.length,
     approvedStudents: students.filter(s => s.status === 'approved').length,
-    assignments: assignRes.count ?? 0,
+    assignments: assignments.length,
     newLeads: leads.filter(l => l.status === 'new').length,
     activeCustomers: customers.filter(c => c.active).length,
     openHours: timeEntries.filter(t => t.status === 'open').reduce((s, t) => s + Number(t.hours), 0),
+    openSubs: subs.filter(s => s.status === 'open').length,
   };
   res.render('admin', {
     title: 'Dashboard – CleanTeam',
-    pending, students, jobs, leads, customers, cities, timeEntries, stats, needOptions: NEED_OPTIONS,
+    pending, students, jobs, leads, customers, cities, timeEntries, subs, timesheets,
+    plannedByStudent, declineCount, coverCount,
+    stats, needOptions: NEED_OPTIONS, jobTasks: JOB_TASKS, weekdays: WEEKDAYS, standardWage: STANDARD_WAGE,
   });
+});
+
+// ===== Stundenlohn je Angestellte:r anpassen (Bonus-Regel) =====
+app.post('/admin/students/:id/wage', requireAdmin, async (req, res) => {
+  const wage = parseFloat(String(req.body.hourly_wage || '').replace(',', '.'));
+  if (!(wage >= 12.82 && wage <= 60)) {
+    req.flash('error', 'Bitte einen Stundenlohn zwischen 12,82 € (Mindestlohn) und 60 € angeben.');
+    return res.redirect('/admin#students');
+  }
+  const updated = must(await supabase.from('users').update({ hourly_wage: wage })
+    .eq('id', req.params.id).eq('role', 'student').select('name'));
+  req.flash(updated.length ? 'success' : 'error',
+    updated.length ? `Stundenlohn von ${updated[0].name} auf ${wage.toFixed(2).replace('.', ',')} € gesetzt.` : 'Person nicht gefunden.');
+  res.redirect('/admin#students');
+});
+
+// ===== Vertretungen verwalten =====
+app.post('/admin/subs/:id/broadcast', requireAdmin, async (req, res) => {
+  const sub = must(await supabase.from('substitution_requests')
+    .select('id,work_date,status, jobs!inner(id,title,city,weekday,start_time,hours_per_week)')
+    .eq('id', req.params.id).maybeSingle());
+  if (!sub || sub.status !== 'open') {
+    req.flash('error', 'Vertretungsanfrage nicht gefunden oder schon vergeben.');
+    return res.redirect('/admin#subs');
+  }
+  // Kandidat:innen: freigeschaltet, nicht pausiert, gleiche Stadt — max. 10
+  const candidates = must(await supabase.from('users')
+    .select('id,name,email').eq('role', 'student').eq('status', 'approved')
+    .eq('paused', false).eq('city', sub.jobs.city).limit(10));
+  for (const c of candidates) {
+    mailer.substitutionOffer(c, sub.jobs, sub.work_date, `${BASE_URL}/profile`);
+  }
+  n8n.notify('substitution.broadcast', { subId: sub.id, candidates: candidates.length });
+  req.flash('success', `Vertretungsanfrage an ${candidates.length} ${candidates.length === 1 ? 'Person' : 'Personen'} in ${sub.jobs.city} gesendet — wer zuerst zusagt, übernimmt.`);
+  res.redirect('/admin#subs');
+});
+
+app.post('/admin/subs/:id/cancel', requireAdmin, async (req, res) => {
+  must(await supabase.from('substitution_requests').update({ status: 'cancelled' })
+    .eq('id', req.params.id).eq('status', 'open'));
+  req.flash('success', 'Vertretungssuche geschlossen.');
+  res.redirect('/admin#subs');
+});
+
+// ===== Stundenzettel prüfen =====
+app.post('/admin/timesheets/:id/status', requireAdmin, async (req, res) => {
+  const status = String(req.body.status || '');
+  if (!['approved', 'rejected'].includes(status)) {
+    req.flash('error', 'Ungültiger Status.');
+    return res.redirect('/admin#billing');
+  }
+  const updated = must(await supabase.from('timesheets').update({ status })
+    .eq('id', req.params.id).select('month, users!inner(name)'));
+  if (updated.length) {
+    n8n.notify('timesheet.' + status, { id: req.params.id, month: updated[0].month });
+    req.flash('success', `Stundenzettel ${updated[0].month} von ${updated[0].users.name} ${status === 'approved' ? 'freigegeben' : 'zurückgewiesen'}.`);
+  }
+  res.redirect('/admin#billing');
 });
 
 // ===== Angestellte sperren / entsperren =====
@@ -1002,7 +1264,8 @@ app.post('/admin/customers', requireAdmin, async (req, res) => {
     address: String(req.body.address || '').trim(),
     kind: req.body.kind === 'einrichtung' ? 'einrichtung' : 'privat',
     care_level: careLevelRaw >= 1 && careLevelRaw <= 5 ? careLevelRaw : null,
-    budget_monthly: parseFloat(req.body.budget_monthly) || null,
+    budget_monthly: parseFloat(String(req.body.budget_monthly || '').replace(',', '.')) || null,
+    extra_budget: parseFloat(String(req.body.extra_budget || '').replace(',', '.')) || null,
     needs: needsRaw.filter(n => NEED_OPTIONS.includes(n)),
     notes: String(req.body.notes || '').trim(),
   }).select('id,name,city').single());
@@ -1059,13 +1322,22 @@ app.get('/admin/board', requireAdmin, (req, res) => {
 
 app.get('/api/admin/board', requireAdmin, async (req, res) => {
   const jobs = must(await supabase.from('jobs')
-    .select('id,title,city,address,lat,lng,hourly_pay,schedule,category,max_students,active,visit_interval,hours_per_week')
+    .select('id,title,city,address,lat,lng,hourly_pay,schedule,category,tasks,max_students,active,visit_interval,hours_per_week,weekday,start_time')
     .eq('active', true).order('city').order('title'));
   // Nur freigeschaltete, nicht pausierte Angestellte in den Pool
   const apps = must(await supabase.from('applications')
-    .select('id,job_id,student_id,status,users!inner(name,city,photo_path,status,paused,weekly_hours,availability,work_days,german_level)')
+    .select('id,job_id,student_id,status,users!inner(name,city,photo_path,status,paused,weekly_hours,availability,work_days,german_level,allergies)')
     .eq('users.status', 'approved').eq('users.paused', false));
   const cityRows = must(await supabase.from('cities').select('name,lat,lng').not('lat', 'is', null));
+
+  // Ressourcen: verplante Stunden je Person über ALLE zugewiesenen Aufträge
+  const allAssigned = must(await supabase.from('applications')
+    .select('student_id, jobs!inner(hours_per_week)').eq('status', 'assigned'));
+  const planned = {};
+  for (const a of allAssigned) {
+    planned[a.student_id] = (planned[a.student_id] || 0) + Number(a.jobs.hours_per_week || 0);
+  }
+
   res.json({
     cities: cityRows,
     jobs,
@@ -1075,6 +1347,8 @@ app.get('/api/admin/board', requireAdmin, async (req, res) => {
       weeklyHours: a.users.weekly_hours, availability: a.users.availability,
       workDays: a.users.work_days || [],
       germanLevel: a.users.german_level,
+      allergies: a.users.allergies,
+      plannedHours: planned[a.student_id] || 0,
     })),
   });
 });
@@ -1084,7 +1358,7 @@ app.post('/api/admin/assign', requireAdmin, apiLimiter, async (req, res) => {
   const job = must(await supabase.from('jobs')
     .select('id,title,address,schedule,hourly_pay,max_students')
     .eq('id', jobId).eq('active', true).maybeSingle());
-  if (!job) return res.status(404).json({ error: 'Einsatz nicht gefunden.' });
+  if (!job) return res.status(404).json({ error: 'Auftrag nicht gefunden.' });
 
   const { count: assignedCount } = await supabase.from('applications')
     .select('id', { count: 'exact', head: true }).eq('job_id', job.id).eq('status', 'assigned');
@@ -1169,23 +1443,30 @@ app.post('/admin/jobs', requireAdmin, async (req, res) => {
   }
   const INTERVALS = ['wöchentlich', '2x pro Woche', '3x pro Woche', 'alle 2 Wochen', 'monatlich'];
   const hoursPerWeek = parseFloat(String(req.body.hours_per_week || '').replace(',', '.'));
+  // Tätigkeiten: Mehrfachauswahl, vom Kunden definiert
+  const tasksRaw = Array.isArray(req.body.tasks) ? req.body.tasks : [req.body.tasks].filter(Boolean);
+  const tasks = tasksRaw.filter(t => JOB_TASKS.includes(t));
+  const startTime = /^\d{2}:\d{2}$/.test(String(req.body.start_time || '')) ? req.body.start_time : null;
   must(await supabase.from('jobs').insert({
     title: String(title).trim(),
     description: String(description || '').trim(),
-    category: String(category || 'Unterhaltsreinigung'),
+    category: tasks[0] || 'Reinigung',
+    tasks,
     city: String(city).trim(),
     address: String(address || '').trim(),
     lat: parseFloat(lat) || null,
     lng: parseFloat(lng) || null,
-    hourly_pay: Math.min(Math.max(parseFloat(String(hourly_pay || '').replace(',', '.')) || 15, 12.82), 60),
+    hourly_pay: STANDARD_WAGE, // Beschluss: einheitlicher Standardlohn, kein Lohn je Auftrag
     schedule: String(schedule || '').trim(),
     max_students: Math.min(Math.max(parseInt(max_students, 10) || 3, 1), 20),
     requirements: String(requirements || '').trim(),
     customer_id: customerId,
     visit_interval: INTERVALS.includes(req.body.visit_interval) ? req.body.visit_interval : 'wöchentlich',
     hours_per_week: hoursPerWeek > 0 && hoursPerWeek <= 40 ? hoursPerWeek : null,
+    weekday: WEEKDAYS.includes(req.body.weekday) ? req.body.weekday : null,
+    start_time: startTime,
   }));
-  req.flash('success', 'Einsatz erstellt.');
+  req.flash('success', 'Auftrag erstellt.');
   res.redirect('/admin#jobs');
 });
 
@@ -1197,7 +1478,7 @@ app.post('/admin/jobs/:id/toggle', requireAdmin, async (req, res) => {
 
 app.post('/admin/jobs/:id/delete', requireAdmin, async (req, res) => {
   must(await supabase.from('jobs').delete().eq('id', req.params.id));
-  req.flash('success', 'Einsatz gelöscht.');
+  req.flash('success', 'Auftrag gelöscht.');
   res.redirect('/admin');
 });
 

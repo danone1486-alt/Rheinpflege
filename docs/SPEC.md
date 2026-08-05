@@ -151,6 +151,51 @@ Konkrete Workflows, nach Wert sortiert:
 6. **KPI-Digest:** Wöchentlich an Admin: neue Leads, neue Bewerber, offene Jobs,
    Stunden je Stadt — die Steuerungs-Sicht für Marketing-Budget je Stadt.
 
+## 9a. Beschlüsse aus dem Gründungsgespräch (04.08.2026)
+
+**Terminologie:** Admin-seitig heißen Einsätze ab jetzt **„Aufträge"** (ein Kunde → mehrere
+Aufträge, z. B. Auftrag Reinigung + Auftrag Einkaufshilfe). Helfer-seitig bleibt „Jobangebote".
+
+**Lohn:** Einheitlicher **Standard-Stundenlohn 16,00 €** für alle Angestellten. Kein
+Lohn pro Auftrag. Individuell nachträglich anpassbar (Bonus, z. B. +1 € für bewährte
+Kräfte). Verdienst-/Abrechnungsberechnung läuft über den Personenlohn. *(Migration 011 ✓)*
+
+**Tätigkeiten:** Der Kunde definiert die Tätigkeiten je Auftrag (Mehrfachauswahl).
+Angestellte dürfen sich Tätigkeiten **nicht** aussuchen — Auftrag annehmen oder nicht.
+Die Bewerbung weist ausdrücklich darauf hin, was alles anfallen kann (Einverständnis).
+
+**Bewerbung:** Telefonnummer wird **Pflichtfeld**. Allergie-Abfrage kommt dazu
+*(Migration 011 ✓)*. Arbeitstage-Abfrage bleibt draußen (wird im Profil gepflegt).
+
+**Kundenanlage:** Budget mit **131 € vorbefüllt** (änderbar). Zusätzlich optionales
+**Privat-Budget** über den Entlastungsbetrag hinaus (den Kunden in Rechnung stellbar).
+Kriterien wie Haustiere/Besonderheiten in den Notizen.
+
+**Ressourcen-Planung:** Zuweisungen verbrauchen das Wochenkontingent. Wer 3 Std./Woche
+anbietet und mit 2 Std. verplant ist, erscheint mit **1 Std. Rest-Puffer** weiter im
+Pool und kann weiteren Aufträgen zugewiesen werden.
+
+**Vertretungs-Flow (nächste Ausbaustufe):** Angestellte sehen kommende Termine als
+Timeline („in 2 Tagen …") und können einen Termin **ablehnen** → Reiter „Vertretung
+gesucht" → Anfrage per Mail an passende Interessenten, wer zuerst zusagt, übernimmt.
+Kurzfristig (< 1 Tag): Blast an bis zu 10 Personen, Reaktionsfenster. Fehlzeiten werden
+gezählt (zu viele → Sperrung), Vertretungen zählen positiv (interne Bewertung).
+Voraussetzung: Aufträge bekommen feste Termine (Wochentag + Uhrzeit).
+
+**Stundenzettel:** Kunde unterschreibt (Pflicht). Monats-Stundenzettel wird als Foto
+hochgeladen, Admin prüft (später KI-Prüfung) und reicht bei der Kasse ein.
+
+**Automatisierung (n8n, später):** Minijob-Anmeldung bei Freischaltung automatisch
+anstoßen (Schnittstelle Minijob-Zentrale prüfen), Auto-Matching nach Ressourcen,
+KI-Prüfung der Stundenzettel.
+
+**Business-Checkliste (kein Code):** GbR gründen (Verbandsgemeinde) → USt-ID (keine
+Kleinunternehmerregelung) → Betriebshaftpflicht → Minijobber anmelden → **Anerkennung
+als Anbieter zur Unterstützung im Alltag (ADD Rheinland-Pfalz)** → Unterlagen:
+Unternehmens-/Qualitäts-/Datenschutzkonzept, Beschwerdemanagement, Arbeitsvertrag,
+Dienstleistungsvertrag, Einsatzprotokoll, Rechnungsvorlage (Dokumentvorlagen kann
+die KI erstellen).
+
 ## 10. Roadmap
 
 - **Phase 1 — Kunden-Funnel:** `cities`, `leads`, `customers`;

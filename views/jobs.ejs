@@ -41,7 +41,7 @@
           </div>
           <div class="job-meta">
             <span class="tag tag-city"><svg class="ico"><use href="#i-pin"/></svg> <%= job.city %></span>
-            <span class="tag"><%= job.category %></span>
+            <span class="tag"><%= (job.tasks && job.tasks.length) ? job.tasks.slice(0, 3).join(" · ") : job.category %></span>
             <% if (job.hours_per_week) { %><span class="tag"><svg class="ico"><use href="#i-clock"/></svg> <%= String(job.hours_per_week).replace('.', ',') %> Std. · <%= job.visit_interval %></span><% } %>
             <% if (job.schedule) { %><span class="tag"><svg class="ico"><use href="#i-cal"/></svg> <%= job.schedule %></span><% } %>
             <% if (free > 0) { %><span class="tag tag-open"><%= free %> <%= free === 1 ? 'Platz' : 'Plätze' %> frei</span><% } %>

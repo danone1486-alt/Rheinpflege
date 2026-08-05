@@ -16,10 +16,11 @@
           <input type="email" id="email" name="email" required autocomplete="email" placeholder="du@uni-koblenz.de">
         </div>
         <div class="field">
-          <label for="phone">Telefon</label>
-          <input type="tel" id="phone" name="phone" autocomplete="tel" inputmode="tel"
-                 pattern="[0-9+][0-9 \(\)\/\.\-]{5,}" data-errmsg="Bitte eine gültige Telefonnummer eingeben."
+          <label for="phone">Telefon *</label>
+          <input type="tel" id="phone" name="phone" required autocomplete="tel" inputmode="tel"
+                 pattern="[0-9+][0-9 \(\)\/\.\-]{5,}" data-errmsg="Bitte eine gültige Telefonnummer eingeben — wir rufen dich vor der Freischaltung an."
                  placeholder="+49 …">
+          <div class="hint">Wir lernen jede:n persönlich kennen — deshalb rufen wir dich vor der Freischaltung an.</div>
         </div>
       </div>
       <div class="field">
@@ -40,12 +41,21 @@
             <option value="30">30 Std.</option>
             <option value="40">40 Std.</option>
           </select>
-          <div class="hint">In halben Stunden — du kannst es später jederzeit im Profil anpassen.</div>
+          <div class="hint">Deine Arbeitstage trägst du nach der Freischaltung im Profil ein.</div>
         </div>
         <div class="field">
-          <label for="availability">Wann hast du Zeit?</label>
-          <input type="text" id="availability" name="availability" maxlength="300" placeholder="z. B. Mo + Mi vormittags, Fr flexibel">
+          <label for="allergies">Hast du Allergien?</label>
+          <input type="text" id="allergies" name="allergies" maxlength="200" placeholder="z. B. Tierhaare — sonst leer lassen">
+          <div class="hint">Wichtig für die Zuteilung, z. B. bei Kund:innen mit Haustieren.</div>
         </div>
+      </div>
+      <div class="field">
+        <label class="consent">
+          <input type="checkbox" name="tasks_ok" required data-errmsg="Bitte bestätige, dass du mit den möglichen Tätigkeiten einverstanden bist.">
+          <span>Mir ist klar, dass zu Aufträgen <strong>alle Alltagshilfen</strong> gehören können —
+          z. B. putzen, staubsaugen, einkaufen, begleiten oder einfach Gesellschaft leisten —
+          und ich nehme Aufträge als Ganzes an.</span>
+        </label>
       </div>
       <div class="field-row">
         <div class="field">

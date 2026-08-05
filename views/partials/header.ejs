@@ -77,6 +77,8 @@
           <a href="/#ablauf" class="hide-mobile">Ablauf</a>
           <a href="/#faq" class="hide-mobile">Häufige Fragen</a>
           <a href="/#kontakt" class="hide-mobile">Kontakt</a>
+          <a href="/register" class="<%= path === '/register' ? 'active' : '' %>">Jetzt bewerben</a>
+          <a href="/login" class="hide-mobile <%= path === '/login' ? 'active' : '' %>">Anmelden</a>
           <% if (contactPhone) { %>
             <a href="tel:<%= contactPhone.replace(/[^0-9+]/g, '') %>" class="btn btn-primary btn-sm">
               <svg class="ico"><use href="#i-phone"/></svg> <%= contactPhone %>

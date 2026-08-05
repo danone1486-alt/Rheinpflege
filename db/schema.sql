@@ -1,7 +1,7 @@
 -- ============================================================
 -- CleanTeam / Rheinpflege — Aktueller DB-Gesamtstand (Supabase)
 -- Projekt: https://uxrfieqeppvxugsivkyq.supabase.co
--- Stand: 2026-08-04 (nach Migration 010)
+-- Stand: 2026-08-04 (nach Migration 012)
 -- ============================================================
 -- Dieses File spiegelt immer den aktuellen Stand der Datenbank wider.
 -- Details zur Pflege: siehe db/README.md
@@ -23,6 +23,8 @@ create table public.users (
   weekly_hours        numeric(4,1) check (weekly_hours > 0 and weekly_hours <= 40),  -- Zeitkontingent Std./Woche (0,5er-Takt)
   availability        text not null default '',   -- Verfügbarkeit (z. B. "vormittags")
   german_level        text check (german_level in ('A1','A2','B1','B2','C1','C2')),  -- Sprachniveau Deutsch (GER)
+  hourly_wage         numeric(5,2) check (hourly_wage between 12.82 and 60),  -- individueller Stundenlohn (Standard 16,00)
+  allergies           text not null default '',  -- z. B. Tierhaare, Hausstaub
   work_days           text[] not null default '{}',  -- Arbeitstage, z. B. {Mo,Mi,Fr}
   paused              boolean not null default false,  -- Selbst-Pause (Urlaub/Auszeit)
   auth_id             uuid unique references auth.users(id) on delete cascade,
@@ -75,6 +77,7 @@ create table public.customers (
   budget_monthly  numeric(7,2),               -- z. B. 131.00 (Entlastungsbetrag § 45b)
   needs           text[] not null default '{}',
   notes           text not null default '',
+  extra_budget    numeric(7,2) check (extra_budget >= 0),  -- privates Zusatzbudget
   lead_id         bigint references public.leads(id) on delete set null,
   active          boolean not null default true,
   created_at      timestamptz not null default now()
@@ -99,6 +102,9 @@ create table public.jobs (
   visit_interval text not null default 'wöchentlich'
     check (visit_interval in ('wöchentlich','2x pro Woche','3x pro Woche','alle 2 Wochen','monatlich')),
   hours_per_week numeric(4,1) check (hours_per_week > 0 and hours_per_week <= 40),
+  tasks         text[] not null default '{}',   -- Tätigkeiten, z. B. {Reinigung,Einkaufen}
+  weekday       text check (weekday in ('Mo','Di','Mi','Do','Fr','Sa','So')),  -- fester Termin
+  start_time    time,
   created_at    timestamptz not null default now()
 );
 
@@ -117,6 +123,80 @@ create table public.time_entries (
 create index idx_time_entries_job     on public.time_entries(job_id);
 create index idx_time_entries_student on public.time_entries(student_id);
 create index idx_time_entries_status  on public.time_entries(status);
+
+-- substitution_requests — Vertretungsbedarf (abgesagte Termine)
+create table public.substitution_requests (
+  id          bigint generated always as identity primary key,
+  job_id      bigint not null references public.jobs(id) on delete cascade,
+  student_id  bigint not null references public.users(id) on delete cascade,
+  work_date   date not null,
+  note        text not null default '',
+  status      text not null default 'open' check (status in ('open','filled','cancelled')),
+  filled_by   bigint references public.users(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+
+create index idx_subs_status on public.substitution_requests(status);
+create index idx_subs_student on public.substitution_requests(student_id);
+
+-- timesheets — Monats-Stundenzettel (Foto, vom Kunden unterschrieben)
+create table public.timesheets (
+  id          bigint generated always as identity primary key,
+  student_id  bigint not null references public.users(id) on delete cascade,
+  month       text not null check (month ~ '^d{4}-d{2}
+create table public.applications (
+  id           bigint generated always as identity primary key,
+  job_id       bigint not null references public.jobs(id) on delete cascade,
+  student_id   bigint not null references public.users(id) on delete cascade,
+  status       text not null default 'interested' check (status in ('interested','assigned')),
+  created_at   timestamptz not null default now(),
+  assigned_at  timestamptz,
+  unique (job_id, student_id)
+);
+
+create index idx_applications_job     on public.applications(job_id);
+create index idx_applications_student on public.applications(student_id);
+
+-- View: Jobs inkl. Interessenten-/Zuweisungs-Zähler
+create view public.jobs_overview
+  with (security_invoker = true) as
+select
+  j.*,
+  (select count(*) from public.applications a where a.job_id = j.id and a.status = 'interested') as interested_count,
+  (select count(*) from public.applications a where a.job_id = j.id and a.status = 'assigned')   as assigned_count
+from public.jobs j;
+
+-- RLS: alles dicht — Zugriff nur serverseitig über Secret Key (Service Role)
+alter table public.users        enable row level security;
+alter table public.jobs         enable row level security;
+alter table public.applications enable row level security;
+alter table public.cities       enable row level security;
+alter table public.leads        enable row level security;
+alter table public.customers    enable row level security;
+alter table public.time_entries enable row level security;
+alter table public.substitution_requests enable row level security;
+alter table public.timesheets            enable row level security;
+
+-- Express-Sessions (connect-pg-simple, Zugriff direkt über SUPABASE_DB_URL,
+-- nicht über PostgREST — RLS hält die Tabelle für API-Keys dicht)
+create table public.session (
+  sid    varchar not null primary key,
+  sess   json not null,
+  expire timestamp(6) not null
+);
+
+create index idx_session_expire on public.session (expire);
+
+alter table public.session enable row level security;
+
+-- Hinweis: Das Admin-Konto wird beim Serverstart aus .env (ADMIN_EMAIL/ADMIN_PASSWORD)
+-- angelegt bzw. synchronisiert (kein Seed-Skript nötig).
+),
+  file_path   text not null,
+  status      text not null default 'submitted' check (status in ('submitted','approved','rejected')),
+  created_at  timestamptz not null default now(),
+  unique (student_id, month)
+);
 
 -- applications — Interessensmeldungen & Zuweisungen
 create table public.applications (

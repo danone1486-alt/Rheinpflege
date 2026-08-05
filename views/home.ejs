@@ -28,14 +28,8 @@
       </ul>
 
       <div class="hero-actions hero-actions-left fade-up fade-up-d2">
-        <a href="#kontakt" class="btn btn-primary btn-lg">Jetzt kostenlos beraten lassen <span class="mv-arrow">→</span></a>
-        <% if (contactPhone) { %>
-          <a href="tel:<%= contactPhone.replace(/[^0-9+]/g, '') %>" class="btn btn-white btn-lg">
-            <svg class="ico"><use href="#i-phone"/></svg> <%= contactPhone %>
-          </a>
-        <% } else { %>
-          <a href="#ablauf" class="btn btn-white btn-lg"><svg class="ico"><use href="#i-phone"/></svg> So funktioniert’s</a>
-        <% } %>
+        <a href="#kontakt" class="btn btn-primary btn-lg">Hilfe anfragen <span class="mv-arrow">→</span></a>
+        <a href="/register" class="btn btn-white btn-lg">Job finden</a>
       </div>
 
       <p class="hero-trust fade-up fade-up-d3">
@@ -136,11 +130,7 @@
         <div class="hero-card-bottom">
           <span class="avatar-stack" aria-hidden="true"><i>A</i><i>M</i><i>L</i></span>
           <span class="hero-card-sub">
-            <% if (studentCount > 0) { %>
-              <%= studentCount %> geprüfte <%= studentCount === 1 ? 'Betreuungsperson' : 'Betreuungspersonen' %><% if (cityCount) { %> in <%= cityCount %> <%= cityCount === 1 ? 'Stadt' : 'Städten' %><% } %>
-            <% } else { %>
-              Persönlich geprüfte Betreuungspersonen
-            <% } %>
+            Persönlich geprüfte Betreuungspersonen in Ihrer Nähe
           </span>
         </div>
       </div>
@@ -234,7 +224,7 @@
             <span class="benefit-icon"><svg class="ico"><use href="#i-pin"/></svg></span>
             <b>Regional für<br>Sie da</b>
           </div>
-          <p>In Ihrer Nähe – schnell verfügbar<% if (marqueeCities.length) { %> in <%= marqueeCities[0] %> und Umgebung<% } %>.</p>
+          <p>In Ihrer Nähe – schnell verfügbar im Raum Koblenz und Umgebung.</p>
         </div>
         <div class="benefit">
           <div class="benefit-head">
@@ -253,7 +243,7 @@
   <div class="container">
     <div class="steps-split" id="kontakt">
       <div>
-        <span class="section-eyebrow reveal">So einfach geht’s</span>
+        <span class="section-eyebrow reveal">So einfach geht’s — für Hilfesuchende</span>
         <h2 class="split-title reveal">In 4 einfachen Schritten<br>zur Unterstützung</h2>
 
         <div class="flow reveal">
